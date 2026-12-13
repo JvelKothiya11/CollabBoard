@@ -37,6 +37,23 @@ services:
     volumes:
       - ./server:/app
       - /app/node_modules
+    
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    container_name: collabboard-client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "${CLIENT_PORT:-5173}:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:5000/api/v1}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:5000}
+    volumes:
+      - ./client:/app
+      - /app/node_modules
 
 volumes:
   mongo_data:
