@@ -1,0 +1,11 @@
+# Set default behavior to automatically normalize line endings.
+* text=auto eol=lf
+
+# Set the default behavior for specific file types
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary

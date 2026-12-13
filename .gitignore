@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep .env.example tracked!)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Testing artifacts
+playwright-report/
+test-results/
