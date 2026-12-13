@@ -18,5 +18,25 @@ services:
       retries: 5
       start_period: 15s
 
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile.dev
+    container_name: collabboard-server
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-5000}:5000"
+    environment:
+      NODE_ENV: development
+      PORT: ${SERVER_PORT:-5000}
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/${MONGO_INITDB_DATABASE}?authSource=admin
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+
 volumes:
   mongo_data:
