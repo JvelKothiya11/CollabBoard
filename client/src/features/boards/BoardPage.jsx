@@ -1,0 +1,468 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { Plus } from "lucide-react";
+import { getApiErrorMessage } from "../../api/auth.api";
+import {
+  createCardRequest,
+  createListRequest,
+  deleteBoardRequest,
+  getBoardDetailsRequest,
+  moveCardRequest,
+  updateBoardRequest,
+  updateListRequest,
+} from "../../api/boards.api";
+import { useToastStore } from "../../store/toastStore";
+import { calculatePosition } from "../../utils/positioning";
+import { BoardHeader } from "./BoardHeader";
+import { CardOverlay } from "./CardItem";
+import { CardModal } from "./CardModal";
+import { ListColumn } from "./ListColumn";
+
+export function BoardPage() {
+  const { boardId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const addToast = useToastStore((s) => s.addToast);
+  const { activeWorkspace, workspaceDetails } = useOutletContext();
+
+  const [quickAddListId, setQuickAddListId] = useState(null);
+  const [addingList, setAddingList] = useState(false);
+  const [newListTitle, setNewListTitle] = useState("");
+  const [activeCardId, setActiveCardId] = useState(null);
+  const dragSnapshotRef = useRef(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const boardQuery = useQuery({
+    queryKey: ["board", boardId],
+    queryFn: () => getBoardDetailsRequest(boardId),
+    enabled: Boolean(boardId),
+  });
+
+  const membersById = useMemo(() => {
+    const map = new Map();
+    (workspaceDetails?.members || []).forEach((m, index) => {
+      map.set(String(m.id), { ...m, colorIndex: index });
+    });
+    return map;
+  }, [workspaceDetails?.members]);
+
+  const ownerName = useMemo(() => {
+    const owner = (workspaceDetails?.members || []).find(
+      (m) => m.role === "owner"
+    );
+    return owner?.name || "the workspace owner";
+  }, [workspaceDetails?.members]);
+
+  const boardData = boardQuery.data;
+  const lists = useMemo(() => boardData?.lists || [], [boardData?.lists]);
+  const cards = useMemo(() => boardData?.cards || [], [boardData?.cards]);
+  const canEdit = (boardData?.role || activeWorkspace?.role) !== "viewer";
+  const openCardId = searchParams.get("card");
+  const openCard = useMemo(
+    () => cards.find((c) => c.id === openCardId) || null,
+    [cards, openCardId]
+  );
+
+  // Keyboard shortcut: press N to open quick add on the first list
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (!canEdit || lists.length === 0 || openCardId) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        setQuickAddListId(lists[0].id);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canEdit, lists, openCardId]);
+
+  const updateBoardMutation = useMutation({
+    mutationFn: (payload) => updateBoardRequest({ boardId, ...payload }),
+    onSuccess: async (updated) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["boards", activeWorkspace?.id],
+      });
+      if (updated.archived) {
+        addToast({ message: `Archived "${updated.title}"` });
+        navigate("/");
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+      }
+    },
+    onError: (err) => {
+      addToast({ message: getApiErrorMessage(err, "Could not update board.") });
+    },
+  });
+
+  const deleteBoardMutation = useMutation({
+    mutationFn: () => deleteBoardRequest(boardId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["boards", activeWorkspace?.id],
+      });
+      addToast({ message: "Board deleted" });
+      navigate("/");
+    },
+    onError: (err) => {
+      addToast({ message: getApiErrorMessage(err, "Could not delete board.") });
+    },
+  });
+
+  const createListMutation = useMutation({
+    mutationFn: ({ title }) => createListRequest({ boardId, title }),
+    onSuccess: async () => {
+      setNewListTitle("");
+      setAddingList(false);
+      await queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+    },
+    onError: (err) => {
+      addToast({ message: getApiErrorMessage(err, "Could not create list.") });
+    },
+  });
+
+  const updateListMutation = useMutation({
+    mutationFn: updateListRequest,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+    },
+    onError: (err) => {
+      addToast({ message: getApiErrorMessage(err, "Could not update list.") });
+    },
+  });
+
+  const createCardMutation = useMutation({
+    mutationFn: createCardRequest,
+    onSuccess: (created) => {
+      queryClient.setQueryData(["board", boardId], (prev) => {
+        if (!prev) return prev;
+        return { ...prev, cards: [...prev.cards, created] };
+      });
+    },
+    onError: (err) => {
+      addToast({ message: getApiErrorMessage(err, "Could not add card.") });
+    },
+  });
+
+  const moveCardMutation = useMutation({
+    mutationFn: moveCardRequest,
+    onSuccess: async (result) => {
+      if (result.rebalanced) {
+        await queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+      } else {
+        queryClient.setQueryData(["board", boardId], (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            cards: prev.cards.map((c) =>
+              c.id === result.card.id ? result.card : c
+            ),
+          };
+        });
+      }
+    },
+    onError: (err, variables) => {
+      if (dragSnapshotRef.current) {
+        queryClient.setQueryData(["board", boardId], (prev) =>
+          prev ? { ...prev, cards: dragSnapshotRef.current } : prev
+        );
+      }
+      addToast({
+        message: getApiErrorMessage(
+          err,
+          `Could not move card (${variables.cardId}). Restored previous position.`
+        ),
+      });
+    },
+  });
+
+  const cardsByList = useMemo(() => {
+    const grouped = new Map();
+    lists.forEach((l) => grouped.set(l.id, []));
+    cards.forEach((c) => {
+      const bucket = grouped.get(c.listId);
+      if (bucket) bucket.push(c);
+    });
+    return grouped;
+  }, [lists, cards]);
+
+  const activeCard = useMemo(
+    () => cards.find((c) => c.id === activeCardId) || null,
+    [cards, activeCardId]
+  );
+
+  function handleDragStart(event) {
+    dragSnapshotRef.current = cards;
+    setActiveCardId(String(event.active.id));
+  }
+
+  function handleDragOver(event) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    queryClient.setQueryData(["board", boardId], (prev) => {
+      if (!prev) return prev;
+      const listIds = new Set(prev.lists.map((l) => l.id));
+      const dragged = prev.cards.find((c) => c.id === activeId);
+      if (!dragged) return prev;
+
+      const overCard = prev.cards.find((c) => c.id === overId);
+      const targetListId = listIds.has(overId)
+        ? overId
+        : overCard?.listId || dragged.listId;
+
+      if (dragged.listId === targetListId && overCard) {
+        const listCards = prev.cards.filter((c) => c.listId === targetListId);
+        const oldIdx = listCards.findIndex((c) => c.id === activeId);
+        const newIdx = listCards.findIndex((c) => c.id === overId);
+        if (oldIdx === -1 || newIdx === -1 || oldIdx === newIdx) return prev;
+        const reordered = arrayMove(listCards, oldIdx, newIdx);
+        const others = prev.cards.filter((c) => c.listId !== targetListId);
+        return { ...prev, cards: [...others, ...reordered] };
+      }
+
+      if (dragged.listId !== targetListId) {
+        const remaining = prev.cards.filter((c) => c.id !== activeId);
+        const targetCards = remaining.filter((c) => c.listId === targetListId);
+        const insertIndex = overCard
+          ? targetCards.findIndex((c) => c.id === overId)
+          : targetCards.length;
+        const safeIdx = insertIndex === -1 ? targetCards.length : insertIndex;
+
+        const updatedDragged = { ...dragged, listId: targetListId };
+        const nextTarget = [
+          ...targetCards.slice(0, safeIdx),
+          updatedDragged,
+          ...targetCards.slice(safeIdx),
+        ];
+        const otherCards = remaining.filter((c) => c.listId !== targetListId);
+        return { ...prev, cards: [...otherCards, ...nextTarget] };
+      }
+
+      return prev;
+    });
+  }
+
+  function handleDragEnd(event) {
+    const { active } = event;
+    const snapshot = dragSnapshotRef.current || [];
+    setActiveCardId(null);
+
+    const activeId = String(active.id);
+    const currentData = queryClient.getQueryData(["board", boardId]);
+    const currentCard = currentData?.cards.find((c) => c.id === activeId);
+    const originalCard = snapshot.find((c) => c.id === activeId);
+    if (!currentCard || !originalCard) return;
+
+    const targetListCards = currentData.cards.filter(
+      (c) => c.listId === currentCard.listId
+    );
+    const idx = targetListCards.findIndex((c) => c.id === activeId);
+    const prevCard = targetListCards[idx - 1] || null;
+    const nextCard = targetListCards[idx + 1] || null;
+    const newPosition = calculatePosition(
+      prevCard?.position ?? null,
+      nextCard?.position ?? null
+    );
+
+    queryClient.setQueryData(["board", boardId], (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        cards: prev.cards.map((c) =>
+          c.id === activeId ? { ...c, position: newPosition } : c
+        ),
+      };
+    });
+
+    moveCardMutation.mutate({
+      cardId: activeId,
+      listId: currentCard.listId,
+      position: newPosition,
+      expectedUpdatedAt: originalCard.updatedAt,
+    });
+  }
+
+  function handleDragCancel() {
+    setActiveCardId(null);
+    if (dragSnapshotRef.current) {
+      queryClient.setQueryData(["board", boardId], (prev) =>
+        prev ? { ...prev, cards: dragSnapshotRef.current } : prev
+      );
+    }
+  }
+
+  if (boardQuery.isPending) {
+    return <p className="text-[14px] text-muted">Loading board...</p>;
+  }
+
+  if (boardQuery.isError) {
+    return (
+      <div className="space-y-3">
+        <p className="text-[14px] text-dan">
+          This board could not be loaded or you no longer have access.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="h-[34px] px-3.5 rounded-ctl bg-acc text-acc-on text-[13px] font-medium cursor-pointer"
+        >
+          Go back to Home
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <BoardHeader
+        board={boardData.board}
+        cardCount={cards.length}
+        listCount={lists.length}
+        role={boardData.role}
+        ownerName={ownerName}
+        onUpdateBoard={(payload) => updateBoardMutation.mutate(payload)}
+        onDeleteBoard={() => deleteBoardMutation.mutate()}
+      />
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        <div className="flex items-start gap-3 overflow-x-auto pb-6 flex-1">
+          {lists.map((list) => (
+            <ListColumn
+              key={list.id}
+              list={list}
+              cards={cardsByList.get(list.id) || []}
+              membersById={membersById}
+              canEdit={canEdit}
+              isQuickAddOpen={quickAddListId === list.id}
+              onOpenQuickAdd={() => setQuickAddListId(list.id)}
+              onCloseQuickAdd={() => setQuickAddListId(null)}
+              onCreateCard={(payload) => createCardMutation.mutateAsync(payload)}
+              isCreatingCard={createCardMutation.isPending}
+              onUpdateList={(payload) => updateListMutation.mutateAsync(payload)}
+              onOpenCard={(card) =>
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("card", card.id);
+                  return next;
+                })
+              }
+            />
+          ))}
+
+          {canEdit && (
+            <div className="w-[256px] shrink-0">
+              {!addingList ? (
+                <button
+                  type="button"
+                  onClick={() => setAddingList(true)}
+                  aria-label="Add list"
+                  className="h-[44px] w-[44px] rounded-list border border-dashed border-line text-muted hover:text-ink hover:border-muted flex items-center justify-center cursor-pointer"
+                  title="Add list"
+                >
+                  <Plus size={18} />
+                </button>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (newListTitle.trim()) {
+                      createListMutation.mutate({ title: newListTitle.trim() });
+                    }
+                  }}
+                  className="rounded-list bg-col p-2.5 space-y-2 border border-line"
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newListTitle}
+                    onChange={(e) => setNewListTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setAddingList(false);
+                        setNewListTitle("");
+                      }
+                    }}
+                    placeholder="List name"
+                    className="w-full h-[34px] rounded-ctl border border-acc bg-card px-2.5 text-[13.5px] text-ink focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={createListMutation.isPending}
+                      className="h-[30px] px-3 rounded-ctl bg-acc text-acc-on text-[12.5px] font-medium cursor-pointer"
+                    >
+                      Add list
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingList(false);
+                        setNewListTitle("");
+                      }}
+                      className="h-[30px] px-2.5 text-[12.5px] text-muted hover:text-ink cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+
+        <DragOverlay>
+          <CardOverlay card={activeCard} membersById={membersById} />
+        </DragOverlay>
+      </DndContext>
+
+      <CardModal
+        card={openCard}
+        boardId={boardId}
+        lists={lists}
+        cards={cards}
+        members={workspaceDetails?.members || []}
+        role={boardData.role}
+        onClose={() =>
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("card");
+            return next;
+          })
+        }
+      />
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { ThemeSwitch } from "../components/ThemeSwitch";
+import { BOARD_COLOR_MAP } from "../constants/boardColors";
 import { getApiErrorMessage } from "../api/auth.api";
 import { createWorkspaceRequest } from "../api/workspaces.api";
 import { useAuthStore } from "../store/authStore";
@@ -29,6 +30,8 @@ export function Rail({
   memberCount,
   isOpenMobile,
   onCloseMobile,
+  boards = [],
+  onOpenNewBoard,
 }) {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
@@ -248,7 +251,11 @@ export function Rail({
               {canCreateBoard && (
                 <button
                   type="button"
-                  title="New board (coming in Milestone 2)"
+                  onClick={() => {
+                    onOpenNewBoard();
+                    onCloseMobile();
+                  }}
+                  title="New board"
                   aria-label="New board"
                   className="p-0.5 rounded-chip text-muted hover:text-ink hover:bg-col cursor-pointer"
                 >
@@ -256,7 +263,39 @@ export function Rail({
                 </button>
               )}
             </div>
-            <p className="px-2.5 text-[12.5px] text-muted/80">No boards yet</p>
+
+            {boards.length === 0 ? (
+              <p className="px-2.5 text-[12.5px] text-muted/80">
+                No boards yet
+              </p>
+            ) : (
+              <ul className="space-y-0.5">
+                {boards.map((board) => {
+                  const tone =
+                    BOARD_COLOR_MAP[board.color] || BOARD_COLOR_MAP.blue;
+                  return (
+                    <li key={board.id}>
+                      <NavLink
+                        to={`/boards/${board.id}`}
+                        onClick={onCloseMobile}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 h-[32px] px-2.5 rounded-ctl text-[13px] transition-colors ${
+                            isActive
+                              ? "bg-acc-soft text-acc font-medium"
+                              : "text-ink/85 hover:bg-col hover:text-ink"
+                          }`
+                        }
+                      >
+                        <span
+                          className={`w-2.5 h-2.5 shrink-0 rounded-[3px] ${tone.dot}`}
+                        />
+                        <span className="truncate">{board.title}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </div>
 

@@ -5,7 +5,9 @@ import {
   getWorkspaceDetailsRequest,
   listWorkspacesRequest,
 } from "../api/workspaces.api";
+import { listWorkspaceBoardsRequest } from "../api/boards.api";
 import { useWorkspaceStore } from "../store/workspaceStore";
+import { NewBoardDialog } from "../features/boards/NewBoardDialog";
 import { WorkspaceOnboarding } from "../features/workspaces/WorkspaceOnboarding";
 import { InviteDialog } from "../features/workspaces/InviteDialog";
 import { ToastStack } from "../components/ToastStack";
@@ -15,6 +17,7 @@ import { TopBar } from "./TopBar";
 export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [newBoardOpen, setNewBoardOpen] = useState(false);
 
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
@@ -35,6 +38,12 @@ export function AppShell() {
       setActiveWorkspaceId(activeWorkspace.id);
     }
   }, [activeWorkspace, activeWorkspaceId, setActiveWorkspaceId]);
+
+  const boardsQuery = useQuery({
+    queryKey: ["boards", activeWorkspace?.id],
+    queryFn: () => listWorkspaceBoardsRequest(activeWorkspace.id),
+    enabled: Boolean(activeWorkspace?.id),
+  });
 
   const detailsQuery = useQuery({
     queryKey: ["workspace", activeWorkspace?.id],
@@ -72,6 +81,7 @@ export function AppShell() {
   }
 
   const workspaceDetails = detailsQuery.data || null;
+  const boards = boardsQuery.data || [];
   const canInvite = activeWorkspace?.role === "owner";
 
   return (
@@ -80,6 +90,8 @@ export function AppShell() {
         workspaces={workspaces}
         activeWorkspace={activeWorkspace}
         memberCount={workspaceDetails?.members?.length}
+        boards={boards}
+        onOpenNewBoard={() => setNewBoardOpen(true)}
         isOpenMobile={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
       />
@@ -96,6 +108,9 @@ export function AppShell() {
             context={{
               activeWorkspace,
               workspaceDetails,
+              boards,
+              boardsLoading: boardsQuery.isPending,
+              openNewBoard: () => setNewBoardOpen(true),
               inviteOpen,
               setInviteOpen,
             }}
@@ -106,6 +121,11 @@ export function AppShell() {
         open={inviteOpen}
         workspace={activeWorkspace}
         onClose={() => setInviteOpen(false)}
+      />
+      <NewBoardDialog
+        open={newBoardOpen}
+        workspaceId={activeWorkspace?.id}
+        onClose={() => setNewBoardOpen(false)}
       />
       <ToastStack />
     </div>
