@@ -1,0 +1,75 @@
+/* CollabBoard design tokens. Same roles in both themes: only the values change.
+   Set data-theme="light" | "dark" on <html>. "System" = pick from prefers-color-scheme at load. */
+:root {
+  --r-chip: 6px;
+  --r-ctl: 8px;
+  --r-card: 10px;
+  --r-col: 14px;
+  --r-modal: 18px;
+}
+
+[data-theme="light"] {
+  --canvas: #F4F1EA;
+  --rail: #EDE9DF;
+  --col: #EAE6DB;
+  --card: #FFFDF8;
+  --line: #DCD6C7;
+  --ink: #1E1C18;
+  --muted: #665E51;
+  --acc: #2B6B5E;
+  --on-acc: #fff;
+  --acc-soft: #DAEAE4;
+  --soon: #8A4B0F;
+  --soon-bg: #F6E5CC;
+  --dan: #9B2C1D;
+  --dan-bg: #F5DAD3;
+  --cl: rgba(30, 28, 24, 0.07);
+  --sh: 0 1px 2px rgba(30, 28, 24, 0.07);
+  --lift: 0 18px 34px -10px rgba(30, 28, 24, 0.35), 0 3px 8px rgba(30, 28, 24, 0.12);
+  --overlay: rgba(30, 28, 24, 0.4);
+  --toast-acc: #8FD3C0;
+  --hover: rgba(30, 28, 24, 0.045);
+  --l-design: #6B4E0F;
+  --l-design-bg: #F0E3B8;
+  --l-backend: #1E3A5F;
+  --l-backend-bg: #DCE5F0;
+  --l-bug: #8A2A1B;
+  --l-bug-bg: #F3D6CF;
+  --l-research: #2F5A2A;
+  --l-research-bg: #DCE8D5;
+  --l-infra: #4F2F6B;
+  --l-infra-bg: #E6DCEE;
+}
+
+[data-theme="dark"] {
+  --canvas: #141311;
+  --rail: #1A1815;
+  --col: #1B1A17;
+  --card: #252320;
+  --line: #35322C;
+  --ink: #EDE8DD;
+  --muted: #A59E90;
+  --acc: #7CC4B0;
+  --on-acc: #10221D;
+  --acc-soft: #1E3430;
+  --soon: #F0C27B;
+  --soon-bg: #3A2E1A;
+  --dan: #F0A090;
+  --dan-bg: #3E2420;
+  --cl: rgba(237, 232, 221, 0.06);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --lift: 0 20px 40px -10px rgba(0, 0, 0, 0.7), 0 3px 8px rgba(0, 0, 0, 0.4);
+  --overlay: rgba(8, 7, 6, 0.62);
+  --toast-acc: #2B6B5E;
+  --hover: rgba(237, 232, 221, 0.055);
+  --l-design: #E3C97A;
+  --l-design-bg: #3A3118;
+  --l-backend: #8FB4E3;
+  --l-backend-bg: #1E2F45;
+  --l-bug: #F0A090;
+  --l-bug-bg: #4A2823;
+  --l-research: #A5D091;
+  --l-research-bg: #2A3A25;
+  --l-infra: #C9A5E3;
+  --l-infra-bg: #35243F;
+}

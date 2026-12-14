@@ -1,68 +1,61 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./api/queryClient";
+import { useAuthStore } from "./store/authStore";
+import { ProtectedRoute, PublicOnlyRoute } from "./features/auth/AuthRoutes";
+import { SignInPage } from "./features/auth/SignInPage";
+import { CreateAccountPage } from "./features/auth/CreateAccountPage";
+import { MembersPage } from "./features/workspaces/MembersPage";
+import { AppShell } from "./layouts/AppShell";
+import { HomePage } from "./features/home/HomePage";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+function PlaceholderPage({ title, description }) {
+  return (
+    <div className="max-w-[900px] mx-auto">
+      <h1 className="font-display text-[32px] leading-[1.15] font-normal">
+        {title}
+      </h1>
+      <p className="mt-2 text-[14px] text-muted">{description}</p>
+    </div>
+  );
+}
 
 export default function App() {
-  const [health, setHealth] = useState(null);
-  const [error, setError] = useState(null);
+  const bootstrapAuth = useAuthStore((s) => s.bootstrapAuth);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function checkHealth() {
-      try {
-        const res = await fetch(`${API_URL}/health`);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const json = await res.json();
-        if (!cancelled) {
-          setHealth(json.data);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err.message);
-        }
-      }
-    }
-
-    checkHealth();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    bootstrapAuth();
+  }, [bootstrapAuth]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-lg">
-        <h1 className="text-2xl font-bold tracking-tight">CollabBoard</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Dockerized Full-Stack Health Check
-        </p>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<PublicOnlyRoute />}>
+            <Route path="/login" element={<SignInPage />} />
+            <Route path="/register" element={<CreateAccountPage />} />
+          </Route>
 
-        <div className="mt-6 rounded-lg bg-slate-950 p-4 text-sm">
-          {error && <p className="text-rose-400">API Error: {error}</p>}
-          {!error && !health && (
-            <p className="text-slate-400">Checking backend connection...</p>
-          )}
-          {health && (
-            <ul className="space-y-2">
-              <li className="flex justify-between">
-                <span className="text-slate-400">API Status</span>
-                <span className="font-medium text-emerald-400">{health.status}</span>
-              </li>
-              <li className="flex justify-between">
-                <span className="text-slate-400">Database</span>
-                <span className="font-medium text-emerald-400">{health.database}</span>
-              </li>
-              <li className="flex justify-between">
-                <span className="text-slate-400">Environment</span>
-                <span className="font-medium text-sky-400">{health.environment}</span>
-              </li>
-            </ul>
-          )}
-        </div>
-      </div>
-    </main>
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<HomePage />} />
+                  <Route path="/members" element={<MembersPage />} />
+              <Route
+                path="/archive"
+                element={
+                  <PlaceholderPage
+                    title="Archive"
+                    description="Archived boards and cards will appear here in Milestone 2."
+                  />
+                }
+              />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
