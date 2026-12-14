@@ -1,31 +1,88 @@
+import { Board } from "../models/Board.js";
+import { List } from "../models/List.js";
 import { Workspace } from "../models/Workspace.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
 import { AppError } from "../utils/AppError.js";
 
+export async function verifyWorkspaceMembership(
+  userId,
+  workspaceId,
+  allowedRoles = []
+) {
+  const workspace = await Workspace.findById(workspaceId);
+  if (!workspace) {
+    throw new AppError("Workspace not found", 404);
+  }
+
+  const membership = await WorkspaceMember.findOne({
+    workspaceId: workspace._id,
+    userId,
+  });
+  if (!membership) {
+    throw new AppError("You do not have access to this workspace", 403);
+  }
+
+  if (allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {
+    throw new AppError("Insufficient permissions for this action", 403);
+  }
+
+  return { workspace, membership };
+}
+
 export function requireWorkspaceRole(...allowedRoles) {
   return async (req, _res, next) => {
-    const workspaceId = req.params.id;
-    const workspace = await Workspace.findById(workspaceId);
+    const { workspace, membership } = await verifyWorkspaceMembership(
+      req.user.id,
+      req.params.id,
+      allowedRoles
+    );
 
-    if (!workspace) {
-      return next(new AppError("Workspace not found", 404));
+    req.workspace = workspace;
+    req.workspaceMember = membership;
+    next();
+  };
+}
+
+export function requireBoardRole(...allowedRoles) {
+  return async (req, _res, next) => {
+    const board = await Board.findById(req.params.id);
+    if (!board) {
+      return next(new AppError("Board not found", 404));
     }
 
-    const membership = await WorkspaceMember.findOne({
-      workspaceId: workspace._id,
-      userId: req.user.id,
-    });
+    const { workspace, membership } = await verifyWorkspaceMembership(
+      req.user.id,
+      board.workspaceId,
+      allowedRoles
+    );
 
-    if (!membership) {
-      return next(new AppError("You do not have access to this workspace", 403));
+    req.board = board;
+    req.workspace = workspace;
+    req.workspaceMember = membership;
+    next();
+  };
+}
+
+export function requireListRole(...allowedRoles) {
+  return async (req, _res, next) => {
+    const list = await List.findById(req.params.id);
+    if (!list) {
+      return next(new AppError("List not found", 404));
     }
 
-    if (allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {
-      return next(
-        new AppError("Insufficient permissions for this action", 403)
-      );
+    const board = await Board.findById(list.boardId);
+    if (!board) {
+      return next(new AppError("Board not found", 404));
     }
 
+    const { workspace, membership } = await verifyWorkspaceMembership(
+      req.user.id,
+      board.workspaceId,
+      allowedRoles
+    );
+
+    req.list = list;
+    req.board = board;
     req.workspace = workspace;
     req.workspaceMember = membership;
     next();

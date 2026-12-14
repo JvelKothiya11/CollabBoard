@@ -1,0 +1,64 @@
+import { z } from "zod";
+import { BOARD_COLORS, BOARD_TEMPLATES } from "../constants/boards.js";
+import { objectIdSchema } from "./common.js";
+
+const templateKeys = Object.keys(BOARD_TEMPLATES);
+
+export const listBoardsSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+});
+
+export const createBoardSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Board title is required")
+      .max(100, "Board title must be at most 100 characters"),
+    color: z.enum(BOARD_COLORS).default("blue"),
+    template: z.enum(templateKeys).default("blank"),
+  }),
+});
+
+export const boardIdParamSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+});
+
+export const updateBoardSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z
+    .object({
+      title: z.string().trim().min(1).max(100).optional(),
+      color: z.enum(BOARD_COLORS).optional(),
+      archived: z.boolean().optional(),
+    })
+    .refine((data) => Object.keys(data).length > 0, {
+      message: "At least one field must be provided",
+    }),
+});
+
+export const createListSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "List title is required")
+      .max(80, "List title must be at most 80 characters"),
+  }),
+});
+
+export const updateListSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z
+    .object({
+      title: z.string().trim().min(1).max(80).optional(),
+      position: z.number().finite().positive().optional(),
+      limit: z.number().int().min(1).max(100).nullable().optional(),
+      archived: z.boolean().optional(),
+    })
+    .refine((data) => Object.keys(data).length > 0, {
+      message: "At least one field must be provided",
+    }),
+});
