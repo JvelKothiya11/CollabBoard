@@ -6,7 +6,8 @@
     "scripts": {
         "dev": "node --watch src/server.js",
         "start": "node src/server.js",
-        "lint": "eslint ."
+        "lint": "eslint .",
+        "test": "NODE_ENV=test node --test tests/*.test.js"
     },
     "dependencies": {
         "bcryptjs": "^3.0.3",
@@ -22,6 +23,7 @@
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "eslint": "^10.17.0",
-        "globals": "^17.15.0"
+        "globals": "^17.15.0",
+        "supertest": "^7.3.2"
     }
 }

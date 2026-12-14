@@ -1,5 +1,6 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
+import { env } from "../config/env.js";
 import {
   login,
   logout,
@@ -18,6 +19,7 @@ const authLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => env.nodeEnv === "test",
   message: {
     success: false,
     data: null,
