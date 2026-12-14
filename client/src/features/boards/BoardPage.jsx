@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import {
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -26,10 +31,12 @@ import { useToastStore } from "../../store/toastStore";
 import { calculatePosition } from "../../utils/positioning";
 import { BoardHeader } from "./BoardHeader";
 import { CardOverlay } from "./CardItem";
+import { CardModal } from "./CardModal";
 import { ListColumn } from "./ListColumn";
 
 export function BoardPage() {
   const { boardId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
@@ -71,11 +78,16 @@ export function BoardPage() {
   const lists = useMemo(() => boardData?.lists || [], [boardData?.lists]);
   const cards = useMemo(() => boardData?.cards || [], [boardData?.cards]);
   const canEdit = (boardData?.role || activeWorkspace?.role) !== "viewer";
+  const openCardId = searchParams.get("card");
+  const openCard = useMemo(
+    () => cards.find((c) => c.id === openCardId) || null,
+    [cards, openCardId]
+  );
 
   // Keyboard shortcut: press N to open quick add on the first list
   useEffect(() => {
     function onKeyDown(e) {
-      if (!canEdit || lists.length === 0) return;
+      if (!canEdit || lists.length === 0 || openCardId) return;
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "n" || e.key === "N") {
@@ -85,7 +97,7 @@ export function BoardPage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canEdit, lists]);
+  }, [canEdit, lists, openCardId]);
 
   const updateBoardMutation = useMutation({
     mutationFn: (payload) => updateBoardRequest({ boardId, ...payload }),
@@ -361,8 +373,10 @@ export function BoardPage() {
               isCreatingCard={createCardMutation.isPending}
               onUpdateList={(payload) => updateListMutation.mutateAsync(payload)}
               onOpenCard={(card) =>
-                addToast({
-                  message: `Card modal for "${card.title}" comes in Step 25`,
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("card", card.id);
+                  return next;
                 })
               }
             />
@@ -433,6 +447,22 @@ export function BoardPage() {
           <CardOverlay card={activeCard} membersById={membersById} />
         </DragOverlay>
       </DndContext>
+
+      <CardModal
+        card={openCard}
+        boardId={boardId}
+        lists={lists}
+        cards={cards}
+        members={workspaceDetails?.members || []}
+        role={boardData.role}
+        onClose={() =>
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("card");
+            return next;
+          })
+        }
+      />
     </div>
   );
 }
