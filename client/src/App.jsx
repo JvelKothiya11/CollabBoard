@@ -1,42 +1,22 @@
 import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./api/queryClient";
 import { useAuthStore } from "./store/authStore";
 import { ProtectedRoute, PublicOnlyRoute } from "./features/auth/AuthRoutes";
 import { SignInPage } from "./features/auth/SignInPage";
 import { CreateAccountPage } from "./features/auth/CreateAccountPage";
-import { ThemeSwitch } from "./components/ThemeSwitch";
+import { AppShell } from "./layouts/AppShell";
+import { HomePage } from "./features/home/HomePage";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
-function TempAuthenticatedHome() {
-  const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
-
+function PlaceholderPage({ title, description }) {
   return (
-    <main className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-list border border-line bg-card p-6 shadow-rest space-y-4">
-        <h1 className="font-display text-[30px] leading-[1.15] font-normal">
-          Signed in as {user?.name}
-        </h1>
-        <p className="font-mono text-[12px] text-muted">{user?.email}</p>
-        <ThemeSwitch />
-        <button
-          type="button"
-          onClick={logout}
-          className="h-[36px] px-4 rounded-ctl border border-dan text-dan text-[13.5px] font-medium hover:bg-dan-bg cursor-pointer"
-        >
-          Sign out
-        </button>
-      </div>
-    </main>
+    <div className="max-w-[900px] mx-auto">
+      <h1 className="font-display text-[32px] leading-[1.15] font-normal">
+        {title}
+      </h1>
+      <p className="mt-2 text-[14px] text-muted">{description}</p>
+    </div>
   );
 }
 
@@ -57,7 +37,27 @@ export default function App() {
           </Route>
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<TempAuthenticatedHome />} />
+            <Route element={<AppShell />}>
+              <Route path="/" element={<HomePage />} />
+              <Route
+                path="/members"
+                element={
+                  <PlaceholderPage
+                    title="Members"
+                    description="Member roster, role management, and invites come in Step 20."
+                  />
+                }
+              />
+              <Route
+                path="/archive"
+                element={
+                  <PlaceholderPage
+                    title="Archive"
+                    description="Archived boards and cards will appear here in Milestone 2."
+                  />
+                }
+              />
+            </Route>
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

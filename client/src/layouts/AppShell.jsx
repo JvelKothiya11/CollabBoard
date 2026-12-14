@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { Outlet } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  getWorkspaceDetailsRequest,
+  listWorkspacesRequest,
+} from "../api/workspaces.api";
+import { useWorkspaceStore } from "../store/workspaceStore";
+import { WorkspaceOnboarding } from "../features/workspaces/WorkspaceOnboarding";
+import { Rail } from "./Rail";
+import { TopBar } from "./TopBar";
+
+export function AppShell() {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
+
+  const workspacesQuery = useQuery({
+    queryKey: ["workspaces"],
+    queryFn: listWorkspacesRequest,
+  });
+
+  const workspaces = workspacesQuery.data || [];
+  const activeWorkspace =
+    workspaces.find((ws) => ws.id === activeWorkspaceId) ||
+    workspaces[0] ||
+    null;
+
+  useEffect(() => {
+    if (activeWorkspace && activeWorkspace.id !== activeWorkspaceId) {
+      setActiveWorkspaceId(activeWorkspace.id);
+    }
+  }, [activeWorkspace, activeWorkspaceId, setActiveWorkspaceId]);
+
+  const detailsQuery = useQuery({
+    queryKey: ["workspace", activeWorkspace?.id],
+    queryFn: () => getWorkspaceDetailsRequest(activeWorkspace.id),
+    enabled: Boolean(activeWorkspace?.id),
+  });
+
+  if (workspacesQuery.isPending) {
+    return (
+      <div className="min-h-screen bg-canvas text-muted flex items-center justify-center text-[14px]">
+        Loading workspaces...
+      </div>
+    );
+  }
+
+  if (workspacesQuery.isError) {
+    return (
+      <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center p-6 gap-3">
+        <p className="text-[14px] text-dan">
+          Could not load your workspaces.
+        </p>
+        <button
+          type="button"
+          onClick={() => workspacesQuery.refetch()}
+          className="h-[36px] px-4 rounded-ctl bg-acc text-acc-on text-[13.5px] font-medium cursor-pointer"
+        >
+          Retry now
+        </button>
+      </div>
+    );
+  }
+
+  if (workspaces.length === 0) {
+    return <WorkspaceOnboarding />;
+  }
+
+  const workspaceDetails = detailsQuery.data || null;
+  const canInvite = activeWorkspace?.role === "owner";
+
+  return (
+    <div className="min-h-screen flex bg-canvas text-ink">
+      <Rail
+        workspaces={workspaces}
+        activeWorkspace={activeWorkspace}
+        memberCount={workspaceDetails?.members?.length}
+        isOpenMobile={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopBar
+          canInvite={canInvite}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
+          onOpenInvite={() => setInviteOpen(true)}
+        />
+
+        <main className="flex-1 px-5 py-7 sm:px-10 sm:py-8">
+          <Outlet
+            context={{
+              activeWorkspace,
+              workspaceDetails,
+              inviteOpen,
+              setInviteOpen,
+            }}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}
