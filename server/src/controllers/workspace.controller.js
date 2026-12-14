@@ -1,7 +1,11 @@
 import {
   createWorkspace,
+  deleteWorkspace,
   getWorkspaceDetails,
+  inviteMember,
   listUserWorkspaces,
+  removeMember,
+  updateMemberRole,
 } from "../services/workspace.service.js";
 
 export async function create(req, res) {
@@ -36,6 +40,57 @@ export async function getOne(req, res) {
   res.status(200).json({
     success: true,
     data: { workspace },
+    error: null,
+  });
+}
+
+export async function invite(req, res) {
+  const member = await inviteMember({
+    workspaceId: req.workspace._id,
+    email: req.body.email,
+    role: req.body.role,
+  });
+
+  res.status(201).json({
+    success: true,
+    data: { member },
+    error: null,
+  });
+}
+
+export async function updateRole(req, res) {
+  const member = await updateMemberRole({
+    workspace: req.workspace,
+    targetUserId: req.params.userId,
+    role: req.body.role,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { member },
+    error: null,
+  });
+}
+
+export async function removeMemberHandler(req, res) {
+  await removeMember({
+    workspace: req.workspace,
+    targetUserId: req.params.userId,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { message: "Member removed successfully" },
+    error: null,
+  });
+}
+
+export async function remove(req, res) {
+  await deleteWorkspace(req.workspace._id);
+
+  res.status(200).json({
+    success: true,
+    data: { message: "Workspace deleted successfully" },
     error: null,
   });
 }

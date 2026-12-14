@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { ROLES } from "../constants/roles.js";
+import { emailSchema, objectIdSchema } from "./common.js";
 
-export const objectIdSchema = z
-  .string()
-  .regex(/^[0-9a-fA-F]{24}$/, "Invalid resource ID format");
+const assignableRoleSchema = z.enum([ROLES.EDITOR, ROLES.VIEWER]);
 
 export const createWorkspaceSchema = z.object({
   body: z.object({
@@ -17,5 +17,32 @@ export const createWorkspaceSchema = z.object({
 export const workspaceIdParamSchema = z.object({
   params: z.object({
     id: objectIdSchema,
+  }),
+});
+
+export const inviteMemberSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    email: emailSchema,
+    role: assignableRoleSchema.default(ROLES.EDITOR),
+  }),
+});
+
+export const updateMemberRoleSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    userId: objectIdSchema,
+  }),
+  body: z.object({
+    role: assignableRoleSchema,
+  }),
+});
+
+export const memberParamSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    userId: objectIdSchema,
   }),
 });

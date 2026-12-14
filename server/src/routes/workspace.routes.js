@@ -1,10 +1,22 @@
 import { Router } from "express";
-import { create, getOne, list } from "../controllers/workspace.controller.js";
+import { ROLES } from "../constants/roles.js";
+import {
+  create,
+  getOne,
+  invite,
+  list,
+  remove,
+  removeMemberHandler,
+  updateRole,
+} from "../controllers/workspace.controller.js";
 import { authenticate } from "../middleware/auth.js";
 import { requireWorkspaceRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
 import {
   createWorkspaceSchema,
+  inviteMemberSchema,
+  memberParamSchema,
+  updateMemberRoleSchema,
   workspaceIdParamSchema,
 } from "../validations/workspace.validation.js";
 
@@ -19,6 +31,30 @@ router.get(
   validate(workspaceIdParamSchema),
   requireWorkspaceRole(),
   getOne
+);
+router.delete(
+  "/:id",
+  validate(workspaceIdParamSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  remove
+);
+router.post(
+  "/:id/invite",
+  validate(inviteMemberSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  invite
+);
+router.patch(
+  "/:id/members/:userId",
+  validate(updateMemberRoleSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  updateRole
+);
+router.delete(
+  "/:id/members/:userId",
+  validate(memberParamSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  removeMemberHandler
 );
 
 export default router;
