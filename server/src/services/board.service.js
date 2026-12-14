@@ -1,5 +1,7 @@
 import { BOARD_TEMPLATES } from "../constants/boards.js";
+import { formatCard } from "./card.service.js";
 import { Board } from "../models/Board.js";
+import { Card } from "../models/Card.js";
 import { List } from "../models/List.js";
 import {
   POSITION_STEP,
@@ -62,16 +64,22 @@ export async function createBoard({ workspaceId, title, color, template }) {
 }
 
 export async function getBoardWithLists(board, membership) {
-  const lists = await List.find({ boardId: board._id, archived: false }).sort({
-    position: 1,
-    _id: 1,
-  });
+  const [lists, cards] = await Promise.all([
+    List.find({ boardId: board._id, archived: false }).sort({
+      position: 1,
+      _id: 1,
+    }),
+    Card.find({ boardId: board._id, archived: false }).sort({
+      position: 1,
+      _id: 1,
+    }),
+  ]);
 
   return {
     board: formatBoard(board),
     role: membership.role,
     lists: lists.map(formatList),
-    cards: [],
+    cards: cards.map(formatCard),
   };
 }
 
@@ -84,7 +92,10 @@ export async function updateBoard(board, updates) {
 }
 
 export async function deleteBoard(boardId) {
-  await List.deleteMany({ boardId });
+  await Promise.all([
+    Card.deleteMany({ boardId }),
+    List.deleteMany({ boardId }),
+  ]);
   await Board.findByIdAndDelete(boardId);
 }
 

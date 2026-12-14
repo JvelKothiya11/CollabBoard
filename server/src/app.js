@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.routes.js";
 import boardRoutes from "./routes/board.routes.js";
+import cardRoutes from "./routes/card.routes.js";
 import listRoutes from "./routes/list.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
@@ -39,6 +40,7 @@ app.get("/api/v1/health", (_req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/boards", boardRoutes);
+app.use("/api/v1/cards", cardRoutes);
 app.use("/api/v1/lists", listRoutes);
 app.use("/api/v1/workspaces", workspaceRoutes);
 

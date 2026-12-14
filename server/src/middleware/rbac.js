@@ -1,4 +1,5 @@
 import { Board } from "../models/Board.js";
+import { Card } from "../models/Card.js";
 import { List } from "../models/List.js";
 import { Workspace } from "../models/Workspace.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
@@ -82,6 +83,32 @@ export function requireListRole(...allowedRoles) {
     );
 
     req.list = list;
+    req.board = board;
+    req.workspace = workspace;
+    req.workspaceMember = membership;
+    next();
+  };
+}
+
+export function requireCardRole(...allowedRoles) {
+  return async (req, _res, next) => {
+    const card = await Card.findById(req.params.id);
+    if (!card) {
+      return next(new AppError("Card not found", 404));
+    }
+
+    const board = await Board.findById(card.boardId);
+    if (!board) {
+      return next(new AppError("Board not found", 404));
+    }
+
+    const { workspace, membership } = await verifyWorkspaceMembership(
+      req.user.id,
+      board.workspaceId,
+      allowedRoles
+    );
+
+    req.card = card;
     req.board = board;
     req.workspace = workspace;
     req.workspaceMember = membership;

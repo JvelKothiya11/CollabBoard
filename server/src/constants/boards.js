@@ -7,6 +7,14 @@ export const BOARD_COLORS = Object.freeze([
   "slate",
 ]);
 
+export const LABEL_COLORS = Object.freeze([
+  "design",
+  "backend",
+  "bug",
+  "research",
+  "infra",
+]);
+
 export const BOARD_TEMPLATES = Object.freeze({
   blank: [],
   sprint: ["Backlog", "In progress", "In review", "Done"],
