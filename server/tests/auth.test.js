@@ -1,37 +1,24 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import mongoose from "mongoose";
 import request from "supertest";
 import app from "../src/app.js";
-import { env } from "../src/config/env.js";
-import { User } from "../src/models/User.js";
-import { RefreshToken } from "../src/models/RefreshToken.js";
-
-function getTestMongoUri() {
-  if (process.env.MONGO_TEST_URI) {
-    return process.env.MONGO_TEST_URI;
-  }
-  const url = new URL(env.mongoUri);
-  url.pathname = "/collabboard_test";
-  return url.toString();
-}
+import {
+  clearTestDb,
+  connectTestDb,
+  disconnectTestDb,
+} from "./helpers/testDb.js";
 
 describe("Auth API", () => {
   before(async () => {
-    const testUri = getTestMongoUri();
-    if (!testUri.includes("_test")) {
-      throw new Error(`Refusing to run tests against non-test DB: ${testUri}`);
-    }
-    await mongoose.connect(testUri);
+    await connectTestDb("auth");
   });
 
   beforeEach(async () => {
-    await User.deleteMany({});
-    await RefreshToken.deleteMany({});
+    await clearTestDb();
   });
 
   after(async () => {
-    await mongoose.disconnect();
+    await disconnectTestDb();
   });
 
   it("registers a new user, sets httpOnly cookie, and hides passwordHash", async () => {

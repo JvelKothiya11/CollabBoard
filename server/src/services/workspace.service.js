@@ -103,7 +103,7 @@ export async function updateMemberRole({ workspace, targetUserId, role }) {
   const membership = await WorkspaceMember.findOneAndUpdate(
     { workspaceId: workspace._id, userId: targetUserId },
     { role },
-    { new: true }
+    { returnDocument: "after" }
   ).populate("userId", "name email avatarUrl");
 
   if (!membership || !membership.userId) {
