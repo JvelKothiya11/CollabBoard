@@ -1,1 +1,63 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-rail: var(--rail);
+  --color-col: var(--col);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+
+  --color-acc: var(--acc);
+  --color-acc-soft: var(--acc-soft);
+  --color-acc-on: var(--on-acc);
+
+  --color-soon: var(--soon);
+  --color-soon-bg: var(--soon-bg);
+  --color-dan: var(--dan);
+  --color-dan-bg: var(--dan-bg);
+
+  --color-label-design: var(--l-design);
+  --color-label-design-bg: var(--l-design-bg);
+  --color-label-backend: var(--l-backend);
+  --color-label-backend-bg: var(--l-backend-bg);
+  --color-label-bug: var(--l-bug);
+  --color-label-bug-bg: var(--l-bug-bg);
+  --color-label-research: var(--l-research);
+  --color-label-research-bg: var(--l-research-bg);
+  --color-label-infra: var(--l-infra);
+  --color-label-infra-bg: var(--l-infra-bg);
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-chip: var(--r-chip);
+  --radius-ctl: var(--r-ctl);
+  --radius-card: var(--r-card);
+  --radius-list: var(--r-col);
+  --radius-modal: var(--r-modal);
+
+  --shadow-rest: var(--sh);
+  --shadow-lift: var(--lift);
+}
+
+@layer base {
+  *:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
