@@ -7,6 +7,8 @@ import {
 } from "../api/workspaces.api";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { WorkspaceOnboarding } from "../features/workspaces/WorkspaceOnboarding";
+import { InviteDialog } from "../features/workspaces/InviteDialog";
+import { ToastStack } from "../components/ToastStack";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
 
@@ -100,6 +102,12 @@ export function AppShell() {
           />
         </main>
       </div>
+      <InviteDialog
+        open={inviteOpen}
+        workspace={activeWorkspace}
+        onClose={() => setInviteOpen(false)}
+      />
+      <ToastStack />
     </div>
   );
 }

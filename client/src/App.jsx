@@ -6,6 +6,7 @@ import { useAuthStore } from "./store/authStore";
 import { ProtectedRoute, PublicOnlyRoute } from "./features/auth/AuthRoutes";
 import { SignInPage } from "./features/auth/SignInPage";
 import { CreateAccountPage } from "./features/auth/CreateAccountPage";
+import { MembersPage } from "./features/workspaces/MembersPage";
 import { AppShell } from "./layouts/AppShell";
 import { HomePage } from "./features/home/HomePage";
 
@@ -39,15 +40,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
               <Route path="/" element={<HomePage />} />
-              <Route
-                path="/members"
-                element={
-                  <PlaceholderPage
-                    title="Members"
-                    description="Member roster, role management, and invites come in Step 20."
-                  />
-                }
-              />
+                  <Route path="/members" element={<MembersPage />} />
               <Route
                 path="/archive"
                 element={
