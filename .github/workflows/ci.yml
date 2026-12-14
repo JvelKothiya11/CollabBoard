@@ -52,7 +52,7 @@ jobs:
         run: npm audit --audit-level=high
 
   client:
-    name: Client Lint, Build & Audit
+    name: Client Lint, Test, Build & Audit
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -71,6 +71,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
