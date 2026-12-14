@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { ROLES } from "../constants/roles.js";
 import {
+  createBoardHandler,
+  listBoards,
+} from "../controllers/board.controller.js";
+import {
   create,
   getOne,
   invite,
@@ -12,6 +16,10 @@ import {
 import { authenticate } from "../middleware/auth.js";
 import { requireWorkspaceRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
+import {
+  createBoardSchema,
+  listBoardsSchema,
+} from "../validations/board.validation.js";
 import {
   createWorkspaceSchema,
   inviteMemberSchema,
@@ -55,6 +63,18 @@ router.delete(
   validate(memberParamSchema),
   requireWorkspaceRole(ROLES.OWNER),
   removeMemberHandler
+);
+router.get(
+  "/:id/boards",
+  validate(listBoardsSchema),
+  requireWorkspaceRole(),
+  listBoards
+);
+router.post(
+  "/:id/boards",
+  validate(createBoardSchema),
+  requireWorkspaceRole(ROLES.OWNER, ROLES.EDITOR),
+  createBoardHandler
 );
 
 export default router;
