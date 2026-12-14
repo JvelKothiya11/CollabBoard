@@ -1,0 +1,60 @@
+import { Router } from "express";
+import { ROLES } from "../constants/roles.js";
+import {
+  create,
+  getOne,
+  invite,
+  list,
+  remove,
+  removeMemberHandler,
+  updateRole,
+} from "../controllers/workspace.controller.js";
+import { authenticate } from "../middleware/auth.js";
+import { requireWorkspaceRole } from "../middleware/rbac.js";
+import { validate } from "../middleware/validate.js";
+import {
+  createWorkspaceSchema,
+  inviteMemberSchema,
+  memberParamSchema,
+  updateMemberRoleSchema,
+  workspaceIdParamSchema,
+} from "../validations/workspace.validation.js";
+
+const router = Router();
+
+router.use(authenticate);
+
+router.get("/", list);
+router.post("/", validate(createWorkspaceSchema), create);
+router.get(
+  "/:id",
+  validate(workspaceIdParamSchema),
+  requireWorkspaceRole(),
+  getOne
+);
+router.delete(
+  "/:id",
+  validate(workspaceIdParamSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  remove
+);
+router.post(
+  "/:id/invite",
+  validate(inviteMemberSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  invite
+);
+router.patch(
+  "/:id/members/:userId",
+  validate(updateMemberRoleSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  updateRole
+);
+router.delete(
+  "/:id/members/:userId",
+  validate(memberParamSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  removeMemberHandler
+);
+
+export default router;

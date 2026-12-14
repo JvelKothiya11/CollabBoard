@@ -1,0 +1,140 @@
+import { ROLES } from "../constants/roles.js";
+import { User } from "../models/User.js";
+import { Workspace } from "../models/Workspace.js";
+import { WorkspaceMember } from "../models/WorkspaceMember.js";
+import { AppError } from "../utils/AppError.js";
+
+export async function createWorkspace({ name, userId }) {
+  const workspace = await Workspace.create({ name, owner: userId });
+
+  try {
+    await WorkspaceMember.create({
+      workspaceId: workspace._id,
+      userId,
+      role: ROLES.OWNER,
+    });
+  } catch (err) {
+    await Workspace.findByIdAndDelete(workspace._id);
+    throw err;
+  }
+
+  return {
+    id: workspace._id,
+    name: workspace.name,
+    owner: workspace.owner,
+    role: ROLES.OWNER,
+    createdAt: workspace.createdAt,
+  };
+}
+
+export async function listUserWorkspaces(userId) {
+  const memberships = await WorkspaceMember.find({ userId })
+    .populate("workspaceId")
+    .sort({ createdAt: -1 });
+
+  return memberships
+    .filter((m) => m.workspaceId)
+    .map((m) => ({
+      id: m.workspaceId._id,
+      name: m.workspaceId.name,
+      owner: m.workspaceId.owner,
+      role: m.role,
+      createdAt: m.workspaceId.createdAt,
+    }));
+}
+
+export async function getWorkspaceDetails(workspace, membership) {
+  const members = await WorkspaceMember.find({ workspaceId: workspace._id })
+    .populate("userId", "name email avatarUrl")
+    .sort({ createdAt: 1 });
+
+  return {
+    id: workspace._id,
+    name: workspace.name,
+    owner: workspace.owner,
+    role: membership.role,
+    createdAt: workspace.createdAt,
+    members: members
+      .filter((m) => m.userId)
+      .map((m) => ({
+        id: m.userId._id,
+        name: m.userId.name,
+        email: m.userId.email,
+        avatarUrl: m.userId.avatarUrl,
+        role: m.role,
+      })),
+  };
+}
+
+export async function inviteMember({ workspaceId, email, role }) {
+  const user = await User.findOne({ email });
+  if (!user) {
+    throw new AppError("No registered user found with that email", 404);
+  }
+
+  const existing = await WorkspaceMember.findOne({
+    workspaceId,
+    userId: user._id,
+  });
+  if (existing) {
+    throw new AppError("User is already a member of this workspace", 409);
+  }
+
+  const membership = await WorkspaceMember.create({
+    workspaceId,
+    userId: user._id,
+    role,
+  });
+
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    avatarUrl: user.avatarUrl,
+    role: membership.role,
+  };
+}
+
+export async function updateMemberRole({ workspace, targetUserId, role }) {
+  if (String(targetUserId) === String(workspace.owner)) {
+    throw new AppError("Cannot change the workspace owner's role", 400);
+  }
+
+  const membership = await WorkspaceMember.findOneAndUpdate(
+    { workspaceId: workspace._id, userId: targetUserId },
+    { role },
+    { returnDocument: "after" }
+  ).populate("userId", "name email avatarUrl");
+
+  if (!membership || !membership.userId) {
+    throw new AppError("Member not found in this workspace", 404);
+  }
+
+  return {
+    id: membership.userId._id,
+    name: membership.userId.name,
+    email: membership.userId.email,
+    avatarUrl: membership.userId.avatarUrl,
+    role: membership.role,
+  };
+}
+
+export async function removeMember({ workspace, targetUserId }) {
+  if (String(targetUserId) === String(workspace.owner)) {
+    throw new AppError("Cannot remove the workspace owner", 400);
+  }
+
+  const deleted = await WorkspaceMember.findOneAndDelete({
+    workspaceId: workspace._id,
+    userId: targetUserId,
+  });
+
+  if (!deleted) {
+    throw new AppError("Member not found in this workspace", 404);
+  }
+}
+
+export async function deleteWorkspace(workspaceId) {
+  await WorkspaceMember.deleteMany({ workspaceId });
+  await Workspace.findByIdAndDelete(workspaceId);
+}
