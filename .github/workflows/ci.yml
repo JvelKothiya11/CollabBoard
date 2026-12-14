@@ -11,8 +11,18 @@ permissions:
 
 jobs:
   server:
-    name: Server Lint & Audit
+    name: Server Lint, Test & Audit
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: server
@@ -30,6 +40,13 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/collabboard_test
+          JWT_ACCESS_SECRET: test-only-access-secret-for-ci
+          JWT_REFRESH_SECRET: test-only-refresh-secret-for-ci
+        run: npm test
 
       - name: Security audit
         run: npm audit --audit-level=high
