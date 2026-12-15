@@ -24,13 +24,19 @@ export function InviteDialog({ open, workspace, onClose }) {
 
   const inviteMutation = useMutation({
     mutationFn: inviteMemberRequest,
-    onSuccess: async (member) => {
+    onSuccess: async (data) => {
       await queryClient.invalidateQueries({
         queryKey: ["workspace", workspace.id],
       });
-      addToast({
-        message: `Added ${member.email} as ${member.role}`,
-      });
+      if (data.status === "invited") {
+        addToast({
+          message: `Invitation email sent to ${data.invite.email}`,
+        });
+      } else {
+        addToast({
+          message: `Added ${data.member.email} as ${data.member.role}`,
+        });
+      }
       setEmail("");
       setRole("editor");
       setError("");

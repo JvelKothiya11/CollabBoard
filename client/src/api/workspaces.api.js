@@ -20,7 +20,14 @@ export async function inviteMemberRequest({ workspaceId, email, role }) {
     email,
     role,
   });
-  return res.data.data.member;
+  return res.data.data;
+}
+
+export async function revokeInviteRequest({ workspaceId, inviteId }) {
+  const res = await apiClient.delete(
+    `/workspaces/${workspaceId}/invites/${inviteId}`
+  );
+  return res.data.data;
 }
 
 export async function updateMemberRoleRequest({ workspaceId, userId, role }) {

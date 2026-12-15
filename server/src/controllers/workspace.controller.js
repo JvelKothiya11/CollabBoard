@@ -10,6 +10,7 @@ import {
   inviteMember,
   listUserWorkspaces,
   removeMember,
+  revokeWorkspaceInvite,
   updateMemberRole,
 } from "../services/workspace.service.js";
 
@@ -50,38 +51,78 @@ export async function getOne(req, res) {
 }
 
 export async function invite(req, res) {
-  const member = await inviteMember({
+  const result = await inviteMember({
     workspaceId: req.workspace._id,
     email: req.body.email,
     role: req.body.role,
+    invitedBy: req.user.id,
   });
 
-  await createNotificationsForUsers(req, {
-    recipientIds: [member.id],
-    actorId: req.user.id,
-    workspaceId: req.workspace._id,
-    type: "invite",
-    meta: {
-      workspaceName: req.workspace.name,
-      role: member.role,
-    },
-  });
+  if (result.status === "added") {
+    await createNotificationsForUsers(req, {
+      recipientIds: [result.member.id],
+      actorId: req.user.id,
+      workspaceId: req.workspace._id,
+      type: "invite",
+      meta: {
+        workspaceName: req.workspace.name,
+        role: result.member.role,
+      },
+    });
+
+    try {
+      await sendWorkspaceInviteEmail({
+        to: result.member.email,
+        inviterName: req.user.name,
+        workspaceName: req.workspace.name,
+        role: result.member.role,
+        inviteUrl: env.clientUrl,
+        isPendingSignup: false,
+      });
+    } catch (err) {
+      console.error("Failed to send workspace invite email:", err.message);
+    }
+
+    return res.status(201).json({
+      success: true,
+      data: { status: "added", member: result.member, invite: null },
+      error: null,
+    });
+  }
+
+  const inviteUrl = `${env.clientUrl}/register?invite=${encodeURIComponent(
+    result.rawToken
+  )}&email=${encodeURIComponent(result.invite.email)}`;
 
   try {
     await sendWorkspaceInviteEmail({
-      to: member.email,
+      to: result.invite.email,
       inviterName: req.user.name,
       workspaceName: req.workspace.name,
-      role: member.role,
-      inviteUrl: env.clientUrl,
+      role: result.invite.role,
+      inviteUrl,
+      isPendingSignup: true,
     });
   } catch (err) {
-    console.error("Failed to send workspace invite email:", err.message);
+    console.error("Failed to send pending invite email:", err.message);
   }
 
   res.status(201).json({
     success: true,
-    data: { member },
+    data: { status: "invited", member: null, invite: result.invite },
+    error: null,
+  });
+}
+
+export async function revokeInviteHandler(req, res) {
+  await revokeWorkspaceInvite({
+    workspaceId: req.workspace._id,
+    inviteId: req.params.inviteId,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { message: "Invitation revoked" },
     error: null,
   });
 }
