@@ -1,6 +1,8 @@
+import { env } from "../config/env.js";
 import { Board } from "../models/Board.js";
 import { createNotificationsForUsers } from "../services/notification.service.js";
 import { ejectUserFromBoards } from "../sockets/emitter.js";
+import { sendWorkspaceInviteEmail } from "../utils/mailer.js";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -64,6 +66,18 @@ export async function invite(req, res) {
       role: member.role,
     },
   });
+
+  try {
+    await sendWorkspaceInviteEmail({
+      to: member.email,
+      inviterName: req.user.name,
+      workspaceName: req.workspace.name,
+      role: member.role,
+      inviteUrl: env.clientUrl,
+    });
+  } catch (err) {
+    console.error("Failed to send workspace invite email:", err.message);
+  }
 
   res.status(201).json({
     success: true,

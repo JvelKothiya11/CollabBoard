@@ -823,9 +823,46 @@ function CardModalInner({
               <span className="block text-[12.5px] font-semibold text-muted mb-1.5">
                 Reminder
               </span>
-              <span className="text-[13px] text-muted">
-                Email reminders in M4
-              </span>
+              {canEdit ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    aria-label="Email reminder"
+                    disabled={!card.dueDate}
+                    value={card.reminderOffsetMinutes ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      saveFields(
+                        {
+                          reminderOffsetMinutes: raw ? Number(raw) : null,
+                        },
+                        { bypassConflict: true }
+                      );
+                    }}
+                    className="h-[28px] rounded-ctl border border-line bg-canvas px-2 text-[12.5px] text-ink disabled:opacity-50 disabled:cursor-not-allowed focus:border-acc focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Off</option>
+                    <option value="60">1 hour before</option>
+                    <option value="1440">1 day before</option>
+                  </select>
+                  {!card.dueDate ? (
+                    <span className="text-[11.5px] text-muted">
+                      Set due date first
+                    </span>
+                  ) : card.reminderSentAt ? (
+                    <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-chip bg-acc-soft text-acc">
+                      Sent
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <span className="text-[13px] text-ink">
+                  {card.reminderOffsetMinutes === 60
+                    ? "1 hour before"
+                    : card.reminderOffsetMinutes === 1440
+                      ? "1 day before"
+                      : "Off"}
+                </span>
+              )}
             </div>
           </div>
 
