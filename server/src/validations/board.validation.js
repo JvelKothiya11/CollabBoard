@@ -110,3 +110,11 @@ export const deleteBoardLabelSchema = z.object({
     labelId: objectIdSchema,
   }),
 });
+
+export const searchCardsSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  query: z.object({
+    q: z.string().trim().max(100).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  }),
+});

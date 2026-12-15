@@ -255,3 +255,106 @@ export async function deleteBoardLabel({ board, labelId }) {
 
   return formatBoard(board);
 }
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parseSearchTokens(rawQuery = "") {
+  const parts = String(rawQuery).trim().split(/\s+/).filter(Boolean);
+  const labelTerms = [];
+  const textTerms = [];
+  let dueFilter = null;
+
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (part.startsWith("#") && part.length > 1) {
+      labelTerms.push(part.slice(1));
+    } else if (lower === "due:overdue" || lower === "due:week") {
+      dueFilter = lower.slice(4);
+    } else if (!part.startsWith("@")) {
+      textTerms.push(part);
+    }
+  }
+
+  return { labelTerms, textTerms, dueFilter };
+}
+
+export async function searchCards({
+  boardId = null,
+  workspaceId = null,
+  query = "",
+  limit = 20,
+}) {
+  const trimmed = String(query || "").trim();
+  if (!trimmed) return [];
+
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+  const { labelTerms, textTerms, dueFilter } = parseSearchTokens(trimmed);
+
+  let boardMap = new Map();
+  let listFilter;
+
+  if (boardId) {
+    const board = await Board.findOne({ _id: boardId, archived: false }).select("title");
+    if (!board) return [];
+    boardMap.set(String(board._id), board.title);
+    listFilter = { boardId: board._id, archived: false };
+  } else if (workspaceId) {
+    const boards = await Board.find({ workspaceId, archived: false }).select("title");
+    if (boards.length === 0) return [];
+    boardMap = new Map(boards.map((b) => [String(b._id), b.title]));
+    listFilter = { boardId: { $in: boards.map((b) => b._id) }, archived: false };
+  } else {
+    return [];
+  }
+
+  const lists = await List.find(listFilter).select("title boardId");
+  if (lists.length === 0) return [];
+
+  const listMap = new Map(
+    lists.map((l) => [String(l._id), { title: l.title, boardId: String(l.boardId) }])
+  );
+
+  const conditions = [
+    { listId: { $in: lists.map((l) => l._id) } },
+    { archived: false },
+  ];
+
+  for (const term of labelTerms) {
+    const regex = new RegExp(escapeRegex(term), "i");
+    conditions.push({ "labels.name": regex });
+  }
+
+  if (dueFilter === "overdue") {
+    conditions.push({ dueDate: { $ne: null, $lt: new Date() } });
+  } else if (dueFilter === "week") {
+    const now = new Date();
+    const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    conditions.push({ dueDate: { $gte: now, $lte: weekAhead } });
+  }
+
+  if (textTerms.length > 0) {
+    const phraseRegex = new RegExp(escapeRegex(textTerms.join(" ")), "i");
+    conditions.push({
+      $or: [
+        { title: phraseRegex },
+        { description: phraseRegex },
+        { "labels.name": phraseRegex },
+      ],
+    });
+  }
+
+  const cards = await Card.find({ $and: conditions })
+    .sort({ updatedAt: -1 })
+    .limit(safeLimit);
+
+  return cards.map((card) => {
+    const listInfo = listMap.get(String(card.listId));
+    return {
+      ...formatCard(card),
+      listTitle: listInfo?.title || "",
+      boardTitle: listInfo ? boardMap.get(listInfo.boardId) || "" : "",
+    };
+  });
+}

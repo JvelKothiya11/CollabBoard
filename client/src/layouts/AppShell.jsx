@@ -10,6 +10,7 @@ import { useWorkspaceStore } from "../store/workspaceStore";
 import { NewBoardDialog } from "../features/boards/NewBoardDialog";
 import { WorkspaceOnboarding } from "../features/workspaces/WorkspaceOnboarding";
 import { InviteDialog } from "../features/workspaces/InviteDialog";
+import { CommandPalette } from "../components/CommandPalette";
 import { ToastStack } from "../components/ToastStack";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -18,6 +19,36 @@ export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newBoardOpen, setNewBoardOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteInitialQuery, setPaletteInitialQuery] = useState("");
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteInitialQuery("");
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = document.activeElement?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          document.activeElement?.isContentEditable
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setPaletteInitialQuery("?");
+        setPaletteOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
@@ -101,6 +132,10 @@ export function AppShell() {
           canInvite={canInvite}
           onOpenMobileNav={() => setMobileNavOpen(true)}
           onOpenInvite={() => setInviteOpen(true)}
+          onOpenPalette={() => {
+            setPaletteInitialQuery("");
+            setPaletteOpen(true);
+          }}
         />
 
         <main className="flex-1 px-5 py-7 sm:px-10 sm:py-8">
@@ -126,6 +161,15 @@ export function AppShell() {
         open={newBoardOpen}
         workspaceId={activeWorkspace?.id}
         onClose={() => setNewBoardOpen(false)}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        initialQuery={paletteInitialQuery}
+        workspace={activeWorkspace}
+        members={workspaceDetails?.members || []}
+        boards={boards}
+        onOpenNewBoard={() => setNewBoardOpen(true)}
+        onClose={() => setPaletteOpen(false)}
       />
       <ToastStack />
     </div>

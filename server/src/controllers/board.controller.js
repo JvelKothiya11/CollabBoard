@@ -10,6 +10,7 @@ import {
   deleteBoardLabel,
   getBoardWithLists,
   listWorkspaceBoards,
+  searchCards,
   updateBoard,
   updateBoardLabel,
   updateList,
@@ -173,6 +174,36 @@ export async function deleteBoardLabelHandler(req, res) {
   res.status(200).json({
     success: true,
     data: { board },
+    error: null,
+  });
+}
+
+export async function searchBoardHandler(req, res) {
+  const limit = req.query.limit ? Number(req.query.limit) : 20;
+  const cards = await searchCards({
+    boardId: req.board._id,
+    query: req.query.q || "",
+    limit,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { cards },
+    error: null,
+  });
+}
+
+export async function searchWorkspaceHandler(req, res) {
+  const limit = req.query.limit ? Number(req.query.limit) : 20;
+  const cards = await searchCards({
+    workspaceId: req.workspace._id,
+    query: req.query.q || "",
+    limit,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { cards },
     error: null,
   });
 }
