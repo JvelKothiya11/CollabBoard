@@ -7,6 +7,7 @@ import {
   updateBoard,
   updateList,
 } from "../services/board.service.js";
+import { emitBoardEvent } from "../sockets/emitter.js";
 
 export async function listBoards(req, res) {
   const archived = req.query.archived === "true";
@@ -46,6 +47,7 @@ export async function getBoardHandler(req, res) {
 
 export async function updateBoardHandler(req, res) {
   const board = await updateBoard(req.board, req.body);
+  emitBoardEvent(req, board.id, "board:updated", { board });
 
   res.status(200).json({
     success: true,
@@ -69,6 +71,7 @@ export async function createListHandler(req, res) {
     boardId: req.board._id,
     title: req.body.title,
   });
+  emitBoardEvent(req, req.board._id, "list:created", { list });
 
   res.status(201).json({
     success: true,
@@ -79,6 +82,7 @@ export async function createListHandler(req, res) {
 
 export async function updateListHandler(req, res) {
   const list = await updateList(req.list, req.body);
+  emitBoardEvent(req, req.board._id, "list:updated", { list });
 
   res.status(200).json({
     success: true,
