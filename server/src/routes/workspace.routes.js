@@ -13,6 +13,7 @@ import {
   list,
   remove,
   removeMemberHandler,
+  revokeInviteHandler,
   updateRole,
 } from "../controllers/workspace.controller.js";
 import { authenticate } from "../middleware/auth.js";
@@ -27,6 +28,7 @@ import {
 import {
   createWorkspaceSchema,
   inviteMemberSchema,
+  inviteParamSchema,
   memberParamSchema,
   updateMemberRoleSchema,
   workspaceIdParamSchema,
@@ -68,6 +70,12 @@ router.delete(
   validate(memberParamSchema),
   requireWorkspaceRole(ROLES.OWNER),
   removeMemberHandler
+);
+router.delete(
+  "/:id/invites/:inviteId",
+  validate(inviteParamSchema),
+  requireWorkspaceRole(ROLES.OWNER),
+  revokeInviteHandler
 );
 router.get(
   "/:id/boards",

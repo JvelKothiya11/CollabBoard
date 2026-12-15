@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { ROLES } from "../constants/roles.js";
 import { User } from "../models/User.js";
 import { Activity } from "../models/Activity.js";
@@ -7,8 +8,12 @@ import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import { Notification } from "../models/Notification.js";
 import { Workspace } from "../models/Workspace.js";
+import { WorkspaceInvite } from "../models/WorkspaceInvite.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
 import { AppError } from "../utils/AppError.js";
+import { hashToken } from "../utils/tokens.js";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function createWorkspace({ name, userId }) {
   const workspace = await Workspace.create({ name, owner: userId });
@@ -50,9 +55,17 @@ export async function listUserWorkspaces(userId) {
 }
 
 export async function getWorkspaceDetails(workspace, membership) {
-  const members = await WorkspaceMember.find({ workspaceId: workspace._id })
-    .populate("userId", "name email avatarUrl")
-    .sort({ createdAt: 1 });
+  const [members, pendingInvites] = await Promise.all([
+    WorkspaceMember.find({ workspaceId: workspace._id })
+      .populate("userId", "name email avatarUrl")
+      .sort({ createdAt: 1 }),
+    WorkspaceInvite.find({
+      workspaceId: workspace._id,
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ createdAt: -1 })
+      .select("email role createdAt expiresAt"),
+  ]);
 
   return {
     id: workspace._id,
@@ -69,36 +82,118 @@ export async function getWorkspaceDetails(workspace, membership) {
         avatarUrl: m.userId.avatarUrl,
         role: m.role,
       })),
+    pendingInvites: pendingInvites.map((inv) => ({
+      id: inv._id,
+      email: inv.email,
+      role: inv.role,
+      createdAt: inv.createdAt,
+      expiresAt: inv.expiresAt,
+    })),
   };
 }
 
-export async function inviteMember({ workspaceId, email, role }) {
+export async function inviteMember({ workspaceId, email, role, invitedBy }) {
   const user = await User.findOne({ email });
-  if (!user) {
-    throw new AppError("No registered user found with that email", 404);
+  if (user) {
+    const existing = await WorkspaceMember.findOne({
+      workspaceId,
+      userId: user._id,
+    });
+    if (existing) {
+      throw new AppError("User is already a member of this workspace", 409);
+    }
+
+    const membership = await WorkspaceMember.create({
+      workspaceId,
+      userId: user._id,
+      role,
+    });
+
+    return {
+      status: "added",
+      member: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        role: membership.role,
+      },
+      invite: null,
+      rawToken: null,
+    };
   }
 
-  const existing = await WorkspaceMember.findOne({
-    workspaceId,
-    userId: user._id,
-  });
-  if (existing) {
-    throw new AppError("User is already a member of this workspace", 409);
+  const existingInvite = await WorkspaceInvite.findOne({ workspaceId, email });
+  if (existingInvite) {
+    if (existingInvite.expiresAt > new Date()) {
+      throw new AppError(
+        "An invitation is already pending for this email",
+        409
+      );
+    }
+    await WorkspaceInvite.findByIdAndDelete(existingInvite._id);
   }
 
-  const membership = await WorkspaceMember.create({
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const invite = await WorkspaceInvite.create({
     workspaceId,
-    userId: user._id,
+    email,
     role,
+    invitedBy,
+    tokenHash: hashToken(rawToken),
+    expiresAt: new Date(Date.now() + SEVEN_DAYS_MS),
   });
 
   return {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    avatarUrl: user.avatarUrl,
-    role: membership.role,
+    status: "invited",
+    member: null,
+    invite: {
+      id: invite._id,
+      email: invite.email,
+      role: invite.role,
+      createdAt: invite.createdAt,
+      expiresAt: invite.expiresAt,
+    },
+    rawToken,
   };
+}
+
+export async function revokeWorkspaceInvite({ workspaceId, inviteId }) {
+  const deleted = await WorkspaceInvite.findOneAndDelete({
+    _id: inviteId,
+    workspaceId,
+  });
+  if (!deleted) {
+    throw new AppError("Invitation not found", 404);
+  }
+}
+
+export async function acceptWorkspaceInviteToken({ user, inviteToken }) {
+  if (!inviteToken || !user) return null;
+
+  const invite = await WorkspaceInvite.findOne({
+    tokenHash: hashToken(inviteToken),
+    expiresAt: { $gt: new Date() },
+  });
+  if (!invite || invite.email !== user.email) {
+    return null;
+  }
+
+  const existing = await WorkspaceMember.findOne({
+    workspaceId: invite.workspaceId,
+    userId: user._id,
+  });
+
+  if (!existing) {
+    await WorkspaceMember.create({
+      workspaceId: invite.workspaceId,
+      userId: user._id,
+      role: invite.role,
+    });
+  }
+
+  await WorkspaceInvite.findByIdAndDelete(invite._id);
+  return { workspaceId: invite.workspaceId, role: invite.role };
 }
 
 export async function updateMemberRole({ workspace, targetUserId, role }) {
@@ -150,6 +245,7 @@ export async function deleteWorkspace(workspaceId) {
     await Board.deleteMany({ workspaceId });
   }
   await Notification.deleteMany({ workspaceId });
+  await WorkspaceInvite.deleteMany({ workspaceId });
   await WorkspaceMember.deleteMany({ workspaceId });
   await Workspace.findByIdAndDelete(workspaceId);
 }

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { User } from "../models/User.js";
 import { RefreshToken } from "../models/RefreshToken.js";
 import { AppError } from "../utils/AppError.js";
+import { acceptWorkspaceInviteToken } from "./workspace.service.js";
 import {
   getRefreshExpiryDate,
   hashToken,
@@ -40,7 +41,7 @@ export async function issueAuthSession(userId) {
   return { accessToken, refreshToken };
 }
 
-export async function registerUser({ name, email, password }) {
+export async function registerUser({ name, email, password, inviteToken }) {
   const existingUser = await User.findOne({ email });
   if (existingUser) {
     throw new AppError("Email is already registered", 409);
@@ -48,6 +49,11 @@ export async function registerUser({ name, email, password }) {
 
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await User.create({ name, email, passwordHash });
+
+  if (inviteToken) {
+    await acceptWorkspaceInviteToken({ user, inviteToken });
+  }
+
   const { accessToken, refreshToken } = await issueAuthSession(user._id);
 
   return {

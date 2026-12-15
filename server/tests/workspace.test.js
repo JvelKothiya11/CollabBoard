@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import app from "../src/app.js";
+import { setMailTransportForTest } from "../src/utils/mailer.js";
 import {
   clearTestDb,
   connectTestDb,
@@ -21,15 +22,25 @@ async function registerUser(name, email) {
 }
 
 describe("Workspaces & RBAC API", () => {
+  const sentEmails = [];
+
   before(async () => {
     await connectTestDb("workspace");
+    setMailTransportForTest({
+      sendMail: async (msg) => {
+        sentEmails.push(msg);
+        return { messageId: "ws-test-mail" };
+      },
+    });
   });
 
   beforeEach(async () => {
     await clearTestDb();
+    sentEmails.length = 0;
   });
 
   after(async () => {
+    setMailTransportForTest(null);
     await disconnectTestDb();
   });
 
@@ -100,12 +111,57 @@ describe("Workspaces & RBAC API", () => {
       .send({ email: "bob@example.com", role: "viewer" });
     assert.equal(dupInvite.status, 409);
 
-    // Unknown user -> 404
-    const unknownInvite = await request(app)
+    // Unregistered email -> creates pending invite + sends email
+    const pendingInvite = await request(app)
       .post(`/api/v1/workspaces/${wsId}/invite`)
       .set("Authorization", `Bearer ${owner.token}`)
       .send({ email: "nobody@example.com", role: "viewer" });
-    assert.equal(unknownInvite.status, 404);
+    assert.equal(pendingInvite.status, 201);
+    assert.equal(pendingInvite.body.data.status, "invited");
+    const inviteId = pendingInvite.body.data.invite.id;
+
+    // Duplicate pending invite -> 409
+    const dupPending = await request(app)
+      .post(`/api/v1/workspaces/${wsId}/invite`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ email: "nobody@example.com", role: "editor" });
+    assert.equal(dupPending.status, 409);
+
+    // Editor cannot revoke pending invite -> 403
+    const editorRevoke = await request(app)
+      .delete(`/api/v1/workspaces/${wsId}/invites/${inviteId}`)
+      .set("Authorization", `Bearer ${editor.token}`);
+    assert.equal(editorRevoke.status, 403);
+
+    // Owner revokes pending invite -> 200
+    const ownerRevoke = await request(app)
+      .delete(`/api/v1/workspaces/${wsId}/invites/${inviteId}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    assert.equal(ownerRevoke.status, 200);
+
+    // Re-invite unregistered user -> register with emailed token -> auto-joins workspace
+    sentEmails.length = 0;
+    await request(app)
+      .post(`/api/v1/workspaces/${wsId}/invite`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ email: "nobody@example.com", role: "viewer" });
+    const tokenMatch = sentEmails[0].text.match(/invite=([^&\s]+)/);
+    assert.ok(tokenMatch);
+
+    const signupRes = await request(app).post("/api/v1/auth/register").send({
+      name: "Nobody",
+      email: "nobody@example.com",
+      password: "Password123!",
+      inviteToken: decodeURIComponent(tokenMatch[1]),
+    });
+    assert.equal(signupRes.status, 201);
+
+    const joinedWs = await request(app)
+      .get(`/api/v1/workspaces/${wsId}`)
+      .set("Authorization", `Bearer ${signupRes.body.data.accessToken}`);
+    assert.equal(joinedWs.status, 200);
+    assert.equal(joinedWs.body.data.workspace.role, "viewer");
+    assert.equal(joinedWs.body.data.workspace.pendingInvites.length, 0);
 
     // Cannot invite as owner -> 400
     const ownerRoleInvite = await request(app)

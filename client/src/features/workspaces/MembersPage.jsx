@@ -6,11 +6,13 @@ import { getApiErrorMessage } from "../../api/auth.api";
 import {
   deleteWorkspaceRequest,
   removeMemberRequest,
+  revokeInviteRequest,
   updateMemberRoleRequest,
 } from "../../api/workspaces.api";
 import { useAuthStore } from "../../store/authStore";
 import { useToastStore } from "../../store/toastStore";
 import { useWorkspaceStore } from "../../store/workspaceStore";
+import { formatRelativeTime } from "../../utils/time";
 import { RoleSelect } from "./RoleSelect";
 
 const AVATAR_TONES = [
@@ -34,6 +36,7 @@ export function MembersPage() {
 
   const isOwner = activeWorkspace?.role === "owner";
   const members = workspaceDetails?.members || [];
+  const pendingInvites = workspaceDetails?.pendingInvites || [];
 
   const updateRoleMutation = useMutation({
     mutationFn: updateMemberRoleRequest,
@@ -62,6 +65,22 @@ export function MembersPage() {
     onError: (err) => {
       addToast({
         message: getApiErrorMessage(err, "Could not remove member."),
+      });
+    },
+  });
+
+  const revokeInviteMutation = useMutation({
+    mutationFn: revokeInviteRequest,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["workspace", activeWorkspace.id],
+      });
+      addToast({ message: "Pending invitation revoked" });
+    },
+    onError: (err) => {
+      addToast({
+        message: getApiErrorMessage(err, "Could not revoke invitation."),
+        tone: "danger",
       });
     },
   });
@@ -186,7 +205,7 @@ export function MembersPage() {
         </ul>
       </div>
 
-      {/* Pending invitations placeholder until Milestone 4 email invites */}
+      {/* Pending invitations */}
       <section aria-labelledby="pending-invites-heading">
         <h2
           id="pending-invites-heading"
@@ -194,10 +213,50 @@ export function MembersPage() {
         >
           Pending invitations
         </h2>
-        <div className="mt-3 rounded-list border border-line bg-card px-5 py-4 shadow-rest text-[13.5px] text-muted">
-          Registered teammates added with Invite join immediately. Email
-          invitations for unregistered users will appear here in Milestone 4.
-        </div>
+
+        {pendingInvites.length === 0 ? (
+          <div className="mt-3 rounded-list border border-line bg-card px-5 py-4 shadow-rest text-[13.5px] text-muted">
+            No pending invitations. Unregistered teammates invited by email
+            appear here until they sign up.
+          </div>
+        ) : (
+          <div className="mt-3 rounded-list border border-line bg-card shadow-rest overflow-hidden">
+            <ul className="divide-y divide-line">
+              {pendingInvites.map((inv) => (
+                <li
+                  key={inv.id}
+                  className="px-5 py-3.5 flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-medium text-ink truncate">
+                      {inv.email}
+                    </p>
+                    <p className="text-[12px] text-muted font-mono">
+                      Invited {formatRelativeTime(inv.createdAt)} ·{" "}
+                      <span className="capitalize">{inv.role}</span>
+                    </p>
+                  </div>
+
+                  {isOwner && (
+                    <button
+                      type="button"
+                      disabled={revokeInviteMutation.isPending}
+                      onClick={() =>
+                        revokeInviteMutation.mutate({
+                          workspaceId: activeWorkspace.id,
+                          inviteId: inv.id,
+                        })
+                      }
+                      className="h-[30px] px-3 rounded-ctl border border-line text-[12.5px] font-medium text-dan hover:bg-dan-bg cursor-pointer shrink-0"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {/* Owner-only workspace deletion */}

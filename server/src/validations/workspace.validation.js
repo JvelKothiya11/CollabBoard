@@ -46,3 +46,10 @@ export const memberParamSchema = z.object({
     userId: objectIdSchema,
   }),
 });
+
+export const inviteParamSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    inviteId: objectIdSchema,
+  }),
+});

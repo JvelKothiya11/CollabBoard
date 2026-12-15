@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { getApiErrorMessage, registerRequest } from "../../api/auth.api";
 import { useAuthStore } from "../../store/authStore";
@@ -20,10 +20,13 @@ function getPasswordStrength(value) {
 
 export function CreateAccountPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get("invite") || "";
+  const invitedEmail = searchParams.get("email") || "";
   const setSession = useAuthStore((s) => s.setSession);
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(invitedEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +45,12 @@ export function CreateAccountPage() {
 
     setIsSubmitting(true);
     try {
-      const data = await registerRequest({ name, email, password });
+      const data = await registerRequest({
+        name,
+        email,
+        password,
+        ...(inviteToken ? { inviteToken } : {}),
+      });
       setSession(data);
       navigate("/", { replace: true });
     } catch (err) {
@@ -57,6 +65,12 @@ export function CreateAccountPage() {
       title="Create your account"
       subtitle="Join your team and see every board change as it happens."
     >
+      {inviteToken && (
+        <div className="mb-4 rounded-ctl border border-acc/30 bg-acc-soft px-3.5 py-2.5 text-[13px] text-acc">
+          Create your account to accept your workspace invitation.
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
