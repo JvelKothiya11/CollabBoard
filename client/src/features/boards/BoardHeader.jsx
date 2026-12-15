@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Ellipsis, Lock } from "lucide-react";
 import { BOARD_COLORS } from "../../constants/boardColors";
+import { PresenceAvatars } from "./PresenceAvatars";
 
 export function BoardHeader({
   board,
@@ -8,6 +9,9 @@ export function BoardHeader({
   listCount,
   role,
   ownerName,
+  presenceUsers = [],
+  membersById,
+  isOffline = false,
   onUpdateBoard,
   onDeleteBoard,
 }) {
@@ -70,10 +74,13 @@ export function BoardHeader({
           {cardCount} {cardCount === 1 ? "card" : "cards"} in {listCount}{" "}
           {listCount === 1 ? "list" : "lists"}
           {!canEdit && ownerName ? `. Ask ${ownerName} for edit access` : ""}
+          {isOffline ? " · Reconnecting" : ""}
         </p>
       </div>
 
       <div className="flex items-center gap-2 shrink-0 relative">
+        <PresenceAvatars users={presenceUsers} membersById={membersById} />
+
         {!canEdit && (
           <span className="h-[34px] px-3 rounded-ctl border border-line bg-card text-[13px] font-medium text-muted inline-flex items-center gap-1.5">
             <Lock size={14} />

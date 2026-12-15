@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { apiClient, refreshAccessToken } from "../api/client";
 import { queryClient } from "../api/queryClient";
+import { disconnectRegisteredSocket } from "../api/socketRegistry";
 import { useWorkspaceStore } from "./workspaceStore";
 
 let bootstrapPromise = null;
@@ -59,6 +60,7 @@ export const useAuthStore = create((set) => ({
     } catch {
       // clear local session even if request fails
     } finally {
+      disconnectRegisteredSocket();
       queryClient.clear();
       useWorkspaceStore.getState().setActiveWorkspaceId(null);
       set({
