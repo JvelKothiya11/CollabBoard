@@ -16,3 +16,17 @@ export function emitUserEvent(req, userId, event, payload) {
 
   io.to(`user:${userId}`).emit(event, payload);
 }
+
+export async function ejectUserFromBoards(req, userId, boardIds = []) {
+  const io = req.app?.get("io");
+  if (io?.ejectUserFromBoards) {
+    await io.ejectUserFromBoards(userId, boardIds);
+  }
+}
+
+export async function clearBoardRoom(req, boardId) {
+  const io = req.app?.get("io");
+  if (io?.clearBoardRoom) {
+    await io.clearBoardRoom(boardId);
+  }
+}

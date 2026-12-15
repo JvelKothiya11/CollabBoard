@@ -12,6 +12,7 @@ import {
   updateBoardLabelHandler,
 } from "../controllers/board.controller.js";
 import { authenticate } from "../middleware/auth.js";
+import { searchLimiter } from "../middleware/rateLimiters.js";
 import { requireBoardRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -74,6 +75,7 @@ router.delete(
 );
 router.get(
   "/:id/search",
+  searchLimiter,
   validate(searchCardsSchema),
   requireBoardRole(),
   searchBoardHandler

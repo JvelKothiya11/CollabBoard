@@ -6,6 +6,8 @@ import { User } from "../models/User.js";
 import { sanitizeUser } from "../services/auth.service.js";
 import { verifyAccessToken } from "../utils/tokens.js";
 
+const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
+
 export function initSocketServer(httpServer, app) {
   const io = new Server(httpServer, {
     cors: {
@@ -51,6 +53,28 @@ export function initSocketServer(httpServer, app) {
     broadcastPresence(roomName, boardId);
   }
 
+  io.ejectUserFromBoards = async (userId, boardIds = []) => {
+    if (!userId || boardIds.length === 0) return;
+    const sockets = await io.in(`user:${userId}`).fetchSockets();
+    for (const sock of sockets) {
+      for (const boardId of boardIds) {
+        const roomName = `board:${boardId}`;
+        if (sock.rooms.has(roomName)) {
+          await sock.leave(roomName);
+          removeSocketFromRoom(sock, roomName);
+          sock.emit("board:access-revoked", { boardId: String(boardId) });
+        }
+      }
+    }
+  };
+
+  io.clearBoardRoom = async (boardId) => {
+    const roomName = `board:${boardId}`;
+    roomPresence.delete(roomName);
+    io.to(roomName).emit("board:access-revoked", { boardId: String(boardId) });
+    io.socketsLeave(roomName);
+  };
+
   // Authenticate handshake via JWT
   io.use(async (socket, next) => {
     const rawAuth = socket.handshake.auth?.token;
@@ -83,6 +107,22 @@ export function initSocketServer(httpServer, app) {
 
   io.on("connection", async (socket) => {
     await socket.join(`user:${socket.data.user.id}`);
+
+    // Guard against per-socket event flooding (max 60 events / 1s window)
+    let eventWindowStart = Date.now();
+    let eventCount = 0;
+    socket.use((_packet, next) => {
+      const now = Date.now();
+      if (now - eventWindowStart >= 1000) {
+        eventWindowStart = now;
+        eventCount = 0;
+      }
+      eventCount += 1;
+      if (eventCount > 60) {
+        return next(new Error("RATE_LIMIT_EXCEEDED"));
+      }
+      next();
+    });
 
     socket.on("board:join", async ({ boardId } = {}, callback) => {
       try {
@@ -130,7 +170,16 @@ export function initSocketServer(httpServer, app) {
     });
 
     socket.on("cursor:move", ({ boardId, x, y } = {}) => {
-      if (!boardId || typeof x !== "number" || typeof y !== "number") return;
+      if (
+        !boardId ||
+        !OBJECT_ID_RE.test(String(boardId)) ||
+        typeof x !== "number" ||
+        typeof y !== "number" ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      ) {
+        return;
+      }
       const roomName = `board:${boardId}`;
       if (!socket.rooms.has(roomName)) return;
 
@@ -138,13 +187,20 @@ export function initSocketServer(httpServer, app) {
         boardId: String(boardId),
         userId: String(socket.data.user.id),
         name: socket.data.user.name,
-        x,
-        y,
+        x: Math.max(0, Math.min(100_000, Math.round(x))),
+        y: Math.max(0, Math.min(100_000, Math.round(y))),
       });
     });
 
     socket.on("card:editing", ({ boardId, cardId, isEditing } = {}) => {
-      if (!boardId || !cardId) return;
+      if (
+        !boardId ||
+        !cardId ||
+        !OBJECT_ID_RE.test(String(boardId)) ||
+        !OBJECT_ID_RE.test(String(cardId))
+      ) {
+        return;
+      }
       const roomName = `board:${boardId}`;
       if (!socket.rooms.has(roomName)) return;
 
@@ -158,7 +214,14 @@ export function initSocketServer(httpServer, app) {
     });
 
     function handleTyping(eventName, { boardId, cardId } = {}) {
-      if (!boardId || !cardId) return;
+      if (
+        !boardId ||
+        !cardId ||
+        !OBJECT_ID_RE.test(String(boardId)) ||
+        !OBJECT_ID_RE.test(String(cardId))
+      ) {
+        return;
+      }
       const roomName = `board:${boardId}`;
       if (!socket.rooms.has(roomName)) return;
 

@@ -12,18 +12,30 @@ import listRoutes from "./routes/list.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { apiLimiter } from "./middleware/rateLimiters.js";
+import { rejectUnsafeMongoKeys } from "./middleware/sanitize.js";
 
 const app = express();
 
-app.use(helmet());
+app.set("trust proxy", env.nodeEnv === "production" ? 1 : false);
+app.disable("x-powered-by");
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "same-site" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  })
+);
 app.use(
   cors({
     origin: env.clientUrl,
     credentials: true,
   })
 );
-app.use(express.json({ limit: "16kb" }));
+app.use(express.json({ limit: "64kb" }));
 app.use(cookieParser());
+app.use(rejectUnsafeMongoKeys);
+app.use("/api/v1", apiLimiter);
 
 app.get("/api/v1/health", (_req, res) => {
   const dbStates = ["disconnected", "connected", "connecting", "disconnecting"];

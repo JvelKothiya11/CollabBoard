@@ -9,6 +9,7 @@ export function useBoardSocket({
   openCardId,
   onCardDeleted,
   onBoardArchived,
+  onAccessRevoked,
 }) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
@@ -29,12 +30,14 @@ export function useBoardSocket({
   const openCardIdRef = useRef(openCardId);
   const onCardDeletedRef = useRef(onCardDeleted);
   const onBoardArchivedRef = useRef(onBoardArchived);
+  const onAccessRevokedRef = useRef(onAccessRevoked);
 
   useEffect(() => {
     openCardIdRef.current = openCardId;
     onCardDeletedRef.current = onCardDeleted;
     onBoardArchivedRef.current = onBoardArchived;
-  }, [openCardId, onCardDeleted, onBoardArchived]);
+    onAccessRevokedRef.current = onAccessRevoked;
+  }, [openCardId, onCardDeleted, onBoardArchived, onAccessRevoked]);
 
   const markCardSettled = useCallback((cardId) => {
     const id = String(cardId);
@@ -398,6 +401,11 @@ export function useBoardSocket({
       clearTypingUser(payload.cardId, payload.userId);
     }
 
+    function handleBoardAccessRevoked(payload) {
+      if (payload?.boardId !== String(boardId)) return;
+      onAccessRevokedRef.current?.();
+    }
+
     if (socket.connected) {
       joinBoard();
     }
@@ -414,6 +422,7 @@ export function useBoardSocket({
     socket.on("list:created", handleListCreated);
     socket.on("list:updated", handleListUpdated);
     socket.on("board:updated", handleBoardUpdated);
+    socket.on("board:access-revoked", handleBoardAccessRevoked);
     socket.on("comment:added", handleCommentAdded);
     socket.on("comment:updated", handleCommentUpdated);
     socket.on("comment:deleted", handleCommentDeleted);
@@ -475,6 +484,7 @@ export function useBoardSocket({
       socket.off("list:created", handleListCreated);
       socket.off("list:updated", handleListUpdated);
       socket.off("board:updated", handleBoardUpdated);
+      socket.off("board:access-revoked", handleBoardAccessRevoked);
       socket.off("comment:added", handleCommentAdded);
       socket.off("comment:updated", handleCommentUpdated);
       socket.off("comment:deleted", handleCommentDeleted);

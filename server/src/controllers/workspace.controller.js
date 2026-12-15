@@ -1,4 +1,6 @@
+import { Board } from "../models/Board.js";
 import { createNotificationsForUsers } from "../services/notification.service.js";
+import { ejectUserFromBoards } from "../sockets/emitter.js";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -89,6 +91,11 @@ export async function removeMemberHandler(req, res) {
     workspace: req.workspace,
     targetUserId: req.params.userId,
   });
+
+  const boardIds = await Board.find({
+    workspaceId: req.workspace._id,
+  }).distinct("_id");
+  await ejectUserFromBoards(req, req.params.userId, boardIds);
 
   res.status(200).json({
     success: true,

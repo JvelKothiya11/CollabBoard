@@ -217,6 +217,15 @@ export function BoardPage() {
     [queryClient, activeWorkspace?.id, addToast, navigate]
   );
 
+  const handleAccessRevoked = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    addToast({
+      message: "Your access to this board was removed",
+      tone: "danger",
+    });
+    navigate("/");
+  }, [queryClient, addToast, navigate]);
+
   const {
     presenceUsers,
     cursors,
@@ -232,6 +241,7 @@ export function BoardPage() {
     openCardId,
     onCardDeleted: closeCardModal,
     onBoardArchived: handleRemoteBoardArchived,
+    onAccessRevoked: handleAccessRevoked,
   });
 
   // Keyboard shortcuts: N adds card, Shift+A toggles Activity, F toggles Filter
