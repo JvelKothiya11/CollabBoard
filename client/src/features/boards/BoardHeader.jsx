@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ellipsis, Lock } from "lucide-react";
+import { Activity, Ellipsis, Lock } from "lucide-react";
 import { BOARD_COLORS } from "../../constants/boardColors";
 import { PresenceAvatars } from "./PresenceAvatars";
 
@@ -12,6 +12,8 @@ export function BoardHeader({
   presenceUsers = [],
   membersById,
   isOffline = false,
+  activityOpen = false,
+  onToggleActivity,
   onUpdateBoard,
   onDeleteBoard,
 }) {
@@ -80,6 +82,21 @@ export function BoardHeader({
 
       <div className="flex items-center gap-2 shrink-0 relative">
         <PresenceAvatars users={presenceUsers} membersById={membersById} />
+
+        <button
+          type="button"
+          aria-pressed={activityOpen}
+          onClick={onToggleActivity}
+          title="Toggle activity (Shift+A)"
+          className={`h-[34px] px-3 rounded-ctl border text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            activityOpen
+              ? "border-acc bg-acc-soft text-acc"
+              : "border-line bg-card text-muted hover:text-ink"
+          }`}
+        >
+          <Activity size={14} />
+          Activity
+        </button>
 
         {!canEdit && (
           <span className="h-[34px] px-3 rounded-ctl border border-line bg-card text-[13px] font-medium text-muted inline-flex items-center gap-1.5">

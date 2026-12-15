@@ -3,8 +3,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CardModal } from "../CardModal";
 
+vi.mock("../../../api/boards.api", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    listCardCommentsRequest: vi.fn().mockResolvedValue([]),
+  };
+});
+
 function renderModal(role) {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const card = {
     id: "c1",
     boardId: "b1",
@@ -41,6 +51,7 @@ describe("CardModal", () => {
     renderModal("editor");
 
     expect(screen.getByLabelText("Description")).toBeInTheDocument();
+    expect(screen.getByLabelText("Comment input")).toBeInTheDocument();
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Card actions"));
@@ -54,6 +65,7 @@ describe("CardModal", () => {
       screen.getByText("Authenticate socket on connect")
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Description")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Comment input")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Card actions")).not.toBeInTheDocument();
   });
 });

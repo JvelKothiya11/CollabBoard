@@ -18,12 +18,14 @@ export function useBoardSocket({
   const [presenceUsers, setPresenceUsers] = useState([]);
   const [cursors, setCursors] = useState({});
   const [editingByCard, setEditingByCard] = useState({});
+  const [typingByCard, setTypingByCard] = useState({});
   const [settledCardIds, setSettledCardIds] = useState({});
   const [isOffline, setIsOffline] = useState(false);
 
   const settleTimersRef = useRef(new Map());
   const offlineTimerRef = useRef(null);
   const lastCursorSentRef = useRef(0);
+  const lastTypingSentRef = useRef({ cardId: null, time: 0 });
   const openCardIdRef = useRef(openCardId);
   const onCardDeletedRef = useRef(onCardDeleted);
   const onBoardArchivedRef = useRef(onBoardArchived);
@@ -254,6 +256,143 @@ export function useBoardSocket({
       );
     }
 
+    function clearTypingUser(cardId, userId) {
+      setTypingByCard((prev) => {
+        const cardTypers = prev[cardId];
+        if (!cardTypers || !cardTypers[userId]) return prev;
+        const nextCardTypers = { ...cardTypers };
+        delete nextCardTypers[userId];
+        const next = { ...prev };
+        if (Object.keys(nextCardTypers).length === 0) {
+          delete next[cardId];
+        } else {
+          next[cardId] = nextCardTypers;
+        }
+        return next;
+      });
+    }
+
+    function handleCommentAdded(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.comment) return;
+      if (isSelfTab(payload)) return;
+
+      const cardId = String(payload.cardId || payload.comment.cardId);
+      clearTypingUser(cardId, String(payload.comment.authorId));
+
+      queryClient.setQueryData(["comments", cardId], (prev) => {
+        if (!Array.isArray(prev)) return prev;
+        if (prev.some((c) => c.id === payload.comment.id)) return prev;
+        return [...prev, payload.comment];
+      });
+
+      queryClient.setQueryData(["board", boardId], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          cards: prev.cards.map((c) =>
+            c.id === cardId
+              ? { ...c, commentCount: (c.commentCount || 0) + 1 }
+              : c
+          ),
+        };
+      });
+    }
+
+    function handleCommentUpdated(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.comment) return;
+      if (isSelfTab(payload)) return;
+
+      const cardId = String(payload.cardId || payload.comment.cardId);
+      queryClient.setQueryData(["comments", cardId], (prev) => {
+        if (!Array.isArray(prev)) return prev;
+        return prev.map((c) =>
+          c.id === payload.comment.id ? payload.comment : c
+        );
+      });
+    }
+
+    function handleCommentDeleted(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.commentId) return;
+      if (isSelfTab(payload)) return;
+
+      const cardId = String(payload.cardId);
+      let nextCount = null;
+
+      queryClient.setQueryData(["comments", cardId], (prev) => {
+        if (!Array.isArray(prev)) return prev;
+        const filtered = prev.filter(
+          (c) =>
+            c.id !== payload.commentId && c.parentId !== payload.commentId
+        );
+        nextCount = filtered.length;
+        return filtered;
+      });
+
+      queryClient.setQueryData(["board", boardId], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          cards: prev.cards.map((c) =>
+            c.id === cardId
+              ? {
+                  ...c,
+                  commentCount:
+                    nextCount !== null
+                      ? nextCount
+                      : Math.max(0, (c.commentCount || 1) - 1),
+                }
+              : c
+          ),
+        };
+      });
+    }
+
+    function handleActivityAdded(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.activity) return;
+
+      queryClient.setQueryData(["activity", boardId], (prev) => {
+        if (!prev?.pages?.length) return prev;
+        const exists = prev.pages.some((page) =>
+          page.activities.some((a) => a.id === payload.activity.id)
+        );
+        if (exists) return prev;
+
+        const [first, ...rest] = prev.pages;
+        return {
+          ...prev,
+          pages: [
+            {
+              ...first,
+              activities: [payload.activity, ...first.activities],
+            },
+            ...rest,
+          ],
+        };
+      });
+    }
+
+    function handleTypingStart(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.cardId) return;
+      if (payload.userId === String(currentUser?.id)) return;
+
+      setTypingByCard((prev) => ({
+        ...prev,
+        [payload.cardId]: {
+          ...(prev[payload.cardId] || {}),
+          [payload.userId]: {
+            userId: payload.userId,
+            name: payload.name,
+            expiresAt: Date.now() + 3200,
+          },
+        },
+      }));
+    }
+
+    function handleTypingStop(payload) {
+      if (payload?.boardId !== String(boardId) || !payload.cardId) return;
+      clearTypingUser(payload.cardId, payload.userId);
+    }
+
     if (socket.connected) {
       joinBoard();
     }
@@ -270,18 +409,40 @@ export function useBoardSocket({
     socket.on("list:created", handleListCreated);
     socket.on("list:updated", handleListUpdated);
     socket.on("board:updated", handleBoardUpdated);
+    socket.on("comment:added", handleCommentAdded);
+    socket.on("comment:updated", handleCommentUpdated);
+    socket.on("comment:deleted", handleCommentDeleted);
+    socket.on("activity:added", handleActivityAdded);
+    socket.on("typing:start", handleTypingStart);
+    socket.on("typing:stop", handleTypingStop);
 
     const pruneInterval = setInterval(() => {
-      const cutoff = Date.now() - 5000;
+      const now = Date.now();
+      const cursorCutoff = now - 5000;
       setCursors((prev) => {
         const entries = Object.entries(prev).filter(
-          ([, c]) => c.lastSeen >= cutoff
+          ([, c]) => c.lastSeen >= cursorCutoff
         );
         return entries.length === Object.keys(prev).length
           ? prev
           : Object.fromEntries(entries);
       });
-    }, 2000);
+
+      setTypingByCard((prev) => {
+        let changed = false;
+        const next = {};
+        for (const [cardId, typers] of Object.entries(prev)) {
+          const active = Object.entries(typers).filter(
+            ([, entry]) => entry.expiresAt > now
+          );
+          if (active.length !== Object.keys(typers).length) changed = true;
+          if (active.length > 0) {
+            next[cardId] = Object.fromEntries(active);
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1200);
 
     const timersMap = settleTimersRef.current;
 
@@ -309,6 +470,12 @@ export function useBoardSocket({
       socket.off("list:created", handleListCreated);
       socket.off("list:updated", handleListUpdated);
       socket.off("board:updated", handleBoardUpdated);
+      socket.off("comment:added", handleCommentAdded);
+      socket.off("comment:updated", handleCommentUpdated);
+      socket.off("comment:deleted", handleCommentDeleted);
+      socket.off("activity:added", handleActivityAdded);
+      socket.off("typing:start", handleTypingStart);
+      socket.off("typing:stop", handleTypingStop);
     };
   }, [boardId, accessToken, currentUser?.id, queryClient, markCardSettled, addToast]);
 
@@ -342,6 +509,30 @@ export function useBoardSocket({
     [boardId]
   );
 
+  const emitTyping = useCallback(
+    (cardId, isTyping) => {
+      if (!boardId || !cardId) return;
+      const socket = getSocket();
+      if (!socket?.connected) return;
+
+      if (isTyping) {
+        const now = Date.now();
+        if (
+          lastTypingSentRef.current.cardId === cardId &&
+          now - lastTypingSentRef.current.time < 1500
+        ) {
+          return;
+        }
+        lastTypingSentRef.current = { cardId, time: now };
+        socket.emit("typing:start", { boardId, cardId });
+      } else {
+        lastTypingSentRef.current = { cardId: null, time: 0 };
+        socket.emit("typing:stop", { boardId, cardId });
+      }
+    },
+    [boardId]
+  );
+
   const retryConnection = useCallback(() => {
     const socket = getSocket();
     socket?.connect();
@@ -351,9 +542,11 @@ export function useBoardSocket({
     presenceUsers,
     cursors,
     editingByCard,
+    typingByCard,
     settledCardIds,
     isOffline,
     emitCursorMove,
+    emitTyping,
     retryConnection,
   };
 }

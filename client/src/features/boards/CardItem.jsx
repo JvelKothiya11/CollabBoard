@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Clock, ListChecks } from "lucide-react";
+import { Clock, ListChecks, MessageSquare } from "lucide-react";
 
 const LABEL_CLASSES = {
   design: "bg-label-design-bg text-label-design",
@@ -49,12 +49,16 @@ function CardSurface({
   const due = getDueStyle(card.dueDate);
   const totalCheck = card.checklist?.length || 0;
   const doneCheck = card.checklist?.filter((c) => c.done).length || 0;
+  const commentCount = card.commentCount || 0;
   const assignees = (card.assignees || [])
     .map((id) => membersById.get(String(id)))
     .filter(Boolean);
 
   const hasMeta =
-    Boolean(due) || totalCheck > 0 || assignees.length > 0;
+    Boolean(due) ||
+    totalCheck > 0 ||
+    commentCount > 0 ||
+    assignees.length > 0;
 
   return (
     <div
@@ -118,6 +122,12 @@ function CardSurface({
               <span className="inline-flex items-center gap-1 text-muted">
                 <ListChecks size={12} />
                 {doneCheck}/{totalCheck}
+              </span>
+            )}
+            {commentCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-muted">
+                <MessageSquare size={11.5} />
+                {commentCount}
               </span>
             )}
           </div>
