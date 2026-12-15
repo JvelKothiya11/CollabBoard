@@ -1,14 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Clock, ListChecks, MessageSquare } from "lucide-react";
-
-const LABEL_CLASSES = {
-  design: "bg-label-design-bg text-label-design",
-  backend: "bg-label-backend-bg text-label-backend",
-  bug: "bg-label-bug-bg text-label-bug",
-  research: "bg-label-research-bg text-label-research",
-  infra: "bg-label-infra-bg text-label-infra",
-};
+import { LABEL_STYLE_MAP } from "../../constants/labelColors";
 
 const AVATAR_TONES = [
   "bg-label-design-bg text-label-design",
@@ -41,6 +34,7 @@ function CardSurface({
   membersById,
   editingBy,
   isSettled = false,
+  isDimmed = false,
   isOverlay = false,
   onOpen,
   attributes,
@@ -81,7 +75,7 @@ function CardSurface({
           : isSettled
             ? "border-acc ring-[3px] ring-acc/35 shadow-rest cursor-pointer touch-none"
             : "border-[var(--cl)] shadow-rest hover:border-line cursor-pointer touch-none"
-      }`}
+      } ${!isOverlay && isDimmed ? "opacity-[0.32]" : ""}`}
     >
       {card.labels?.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -89,7 +83,7 @@ function CardSurface({
             <span
               key={`${lbl.name}-${idx}`}
               className={`rounded-chip px-2 py-0.5 text-[11px] font-medium ${
-                LABEL_CLASSES[lbl.color] || LABEL_CLASSES.backend
+                LABEL_STYLE_MAP[lbl.color] || LABEL_STYLE_MAP.backend
               }`}
             >
               {lbl.name}
@@ -163,6 +157,7 @@ export function CardItem({
   membersById,
   editingBy,
   isSettled = false,
+  isDimmed = false,
   canEdit,
   onOpen,
 }) {
@@ -201,6 +196,7 @@ export function CardItem({
         membersById={membersById}
         editingBy={editingBy}
         isSettled={isSettled}
+        isDimmed={isDimmed}
         onOpen={onOpen}
         attributes={canEdit ? attributes : {}}
         listeners={canEdit ? listeners : {}}

@@ -28,12 +28,23 @@ import {
   updateListRequest,
 } from "../../api/boards.api";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
+import { collectBoardLabels } from "../../constants/labelColors";
+import { useAuthStore } from "../../store/authStore";
 import { useToastStore } from "../../store/toastStore";
+import {
+  DUE_FILTERS,
+  cardMatchesFilters,
+  clearFiltersInParams,
+  hasActiveFilters,
+  parseBoardFilters,
+  toggleFilterInParams,
+} from "../../utils/cardFilter";
 import { calculatePosition } from "../../utils/positioning";
 import { ActivityDrawer } from "./ActivityDrawer";
 import { BoardHeader } from "./BoardHeader";
 import { CardOverlay } from "./CardItem";
 import { CardModal } from "./CardModal";
+import { LabelsDialog } from "./LabelsDialog";
 import { ListColumn } from "./ListColumn";
 import { LiveCursors } from "./LiveCursors";
 
@@ -42,6 +53,7 @@ export function BoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
   const addToast = useToastStore((s) => s.addToast);
   const { activeWorkspace, workspaceDetails } = useOutletContext();
 
@@ -50,6 +62,8 @@ export function BoardPage() {
   const [newListTitle, setNewListTitle] = useState("");
   const [activeCardId, setActiveCardId] = useState(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
   const dragSnapshotRef = useRef(null);
   const boardContainerRef = useRef(null);
 
@@ -89,6 +103,75 @@ export function BoardPage() {
     [cards, openCardId]
   );
 
+  const filters = useMemo(
+    () => parseBoardFilters(searchParams),
+    [searchParams]
+  );
+
+  const boardLabels = useMemo(
+    () => collectBoardLabels(cards, boardData?.board?.labels),
+    [cards, boardData?.board?.labels]
+  );
+
+  const filtersActive = hasActiveFilters(filters);
+
+  const { dimmedCardIds, matchCount } = useMemo(() => {
+    if (!filtersActive) {
+      return { dimmedCardIds: null, matchCount: cards.length };
+    }
+    const dimmed = new Set();
+    let matches = 0;
+    for (const c of cards) {
+      if (cardMatchesFilters(c, filters, { currentUserId: currentUser?.id })) {
+        matches += 1;
+      } else {
+        dimmed.add(c.id);
+      }
+    }
+    return { dimmedCardIds: dimmed, matchCount: matches };
+  }, [cards, filters, filtersActive, currentUser?.id]);
+
+  const filterChips = useMemo(() => {
+    const chips = [];
+    for (const val of filters.assignee) {
+      const label =
+        val === "me"
+          ? "Me"
+          : val === "unassigned"
+            ? "Unassigned"
+            : membersById.get(val)?.name || "Member";
+      chips.push({ key: "assignee", value: val, label });
+    }
+    for (const val of filters.label) {
+      const found = boardLabels.find(
+        (l) => l.name.toLowerCase() === val.toLowerCase()
+      );
+      chips.push({ key: "label", value: val, label: found?.name || val });
+    }
+    for (const val of filters.due) {
+      const found = DUE_FILTERS.find((d) => d.id === val);
+      chips.push({ key: "due", value: val, label: found?.label || val });
+    }
+    return chips;
+  }, [filters, membersById, boardLabels]);
+
+  const handleToggleFilter = useCallback((explicit) => {
+    setFilterOpen((prev) =>
+      typeof explicit === "boolean" ? explicit : !prev
+    );
+  }, []);
+
+  const handleToggleFilterValue = useCallback(
+    (key, value) => {
+      setSearchParams((prev) => toggleFilterInParams(prev, key, value));
+    },
+    [setSearchParams]
+  );
+
+  const handleClearFilters = useCallback(() => {
+    setSearchParams((prev) => clearFiltersInParams(prev));
+  }, [setSearchParams]);
+
   const closeCardModal = useCallback(() => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -125,7 +208,7 @@ export function BoardPage() {
     onBoardArchived: handleRemoteBoardArchived,
   });
 
-  // Keyboard shortcuts: N adds card to first list, Shift+A toggles Activity drawer
+  // Keyboard shortcuts: N adds card, Shift+A toggles Activity, F toggles Filter
   useEffect(() => {
     function onKeyDown(e) {
       const tag = document.activeElement?.tagName;
@@ -135,6 +218,12 @@ export function BoardPage() {
       if (e.shiftKey && (e.key === "A" || e.key === "a")) {
         e.preventDefault();
         setActivityOpen((prev) => !prev);
+        return;
+      }
+
+      if (!e.ctrlKey && !e.metaKey && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        setFilterOpen((prev) => !prev);
         return;
       }
 
@@ -414,10 +503,21 @@ export function BoardPage() {
         role={boardData.role}
         ownerName={ownerName}
         presenceUsers={presenceUsers}
+        members={workspaceDetails?.members || []}
+        availableLabels={boardLabels}
         membersById={membersById}
+        currentUserId={currentUser?.id}
         isOffline={isOffline}
+        filterOpen={filterOpen}
+        onToggleFilter={handleToggleFilter}
+        filters={filters}
+        filterChips={filterChips}
+        matchCount={matchCount}
+        onToggleFilterValue={handleToggleFilterValue}
+        onClearFilters={handleClearFilters}
         activityOpen={activityOpen}
         onToggleActivity={() => setActivityOpen((prev) => !prev)}
+        onOpenLabels={() => setLabelsOpen(true)}
         onUpdateBoard={(payload) => updateBoardMutation.mutate(payload)}
         onDeleteBoard={() => deleteBoardMutation.mutate()}
       />
@@ -454,6 +554,7 @@ export function BoardPage() {
               membersById={membersById}
               editingByCard={editingByCard}
               settledCardIds={settledCardIds}
+              dimmedCardIds={dimmedCardIds}
               canEdit={canEdit}
               isQuickAddOpen={quickAddListId === list.id}
               onOpenQuickAdd={() => setQuickAddListId(list.id)}
@@ -556,6 +657,7 @@ export function BoardPage() {
       <CardModal
         card={openCard}
         boardId={boardId}
+        boardLabels={boardData.board.labels || []}
         lists={lists}
         cards={cards}
         members={workspaceDetails?.members || []}
@@ -566,7 +668,16 @@ export function BoardPage() {
             : []
         }
         onTyping={emitTyping}
+        onOpenLabels={() => setLabelsOpen(true)}
         onClose={closeCardModal}
+      />
+
+      <LabelsDialog
+        isOpen={labelsOpen}
+        onClose={() => setLabelsOpen(false)}
+        boardId={boardId}
+        labels={boardData.board.labels || []}
+        role={boardData.role}
       />
     </div>
   );

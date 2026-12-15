@@ -3,7 +3,7 @@ import { LABEL_COLORS } from "../constants/boards.js";
 
 const labelSubSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, maxlength: 30 },
+    name: { type: String, required: true, trim: true, maxlength: 60 },
     color: { type: String, enum: LABEL_COLORS, required: true },
   },
   { _id: false }

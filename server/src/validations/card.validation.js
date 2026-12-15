@@ -3,7 +3,7 @@ import { LABEL_COLORS } from "../constants/boards.js";
 import { objectIdSchema } from "./common.js";
 
 const labelSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: z.string().trim().min(1).max(60),
   color: z.enum(LABEL_COLORS),
 });
 
@@ -35,8 +35,8 @@ export const updateCardSchema = z.object({
       title: z.string().trim().min(1).max(200).optional(),
       description: z.string().max(5000).optional(),
       dueDate: z.string().datetime().nullable().optional(),
-      labels: z.array(labelSchema).max(10).optional(),
-      assignees: z.array(objectIdSchema).max(20).optional(),
+      labels: z.array(labelSchema).max(100).optional(),
+      assignees: z.array(objectIdSchema).max(50).optional(),
       checklist: z.array(checklistItemSchema).max(50).optional(),
       archived: z.boolean().optional(),
       expectedUpdatedAt: z.string().datetime().optional(),

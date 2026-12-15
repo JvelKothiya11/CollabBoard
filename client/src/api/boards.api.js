@@ -36,6 +36,21 @@ export async function deleteBoardRequest(boardId) {
   return res.data.data;
 }
 
+export async function createBoardLabelRequest({ boardId, name, color }) {
+  const res = await apiClient.post(`/boards/${boardId}/labels`, { name, color });
+  return res.data.data;
+}
+
+export async function updateBoardLabelRequest({ boardId, labelId, ...payload }) {
+  const res = await apiClient.patch(`/boards/${boardId}/labels/${labelId}`, payload);
+  return res.data.data;
+}
+
+export async function deleteBoardLabelRequest({ boardId, labelId }) {
+  const res = await apiClient.delete(`/boards/${boardId}/labels/${labelId}`);
+  return res.data.data;
+}
+
 export async function createListRequest({ boardId, title }) {
   const res = await apiClient.post(`/boards/${boardId}/lists`, { title });
   return res.data.data.list;

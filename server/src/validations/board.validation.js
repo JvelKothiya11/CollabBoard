@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { BOARD_COLORS, BOARD_TEMPLATES, LIST_COLORS } from "../constants/boards.js";
+import {
+  BOARD_COLORS,
+  BOARD_TEMPLATES,
+  LABEL_COLORS,
+  LIST_COLORS,
+} from "../constants/boards.js";
 import { objectIdSchema } from "./common.js";
 
 const templateKeys = Object.keys(BOARD_TEMPLATES);
@@ -69,5 +74,39 @@ export const listActivitySchema = z.object({
   query: z.object({
     limit: z.coerce.number().int().min(1).max(100).optional(),
     before: objectIdSchema.optional(),
+  }),
+});
+
+export const createBoardLabelSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Label name is required")
+      .max(60, "Label name must be at most 60 characters"),
+    color: z.enum(LABEL_COLORS).default("backend"),
+  }),
+});
+
+export const updateBoardLabelSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    labelId: objectIdSchema,
+  }),
+  body: z
+    .object({
+      name: z.string().trim().min(1).max(60).optional(),
+      color: z.enum(LABEL_COLORS).optional(),
+    })
+    .refine((data) => Object.keys(data).length > 0, {
+      message: "At least one field must be provided",
+    }),
+});
+
+export const deleteBoardLabelSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    labelId: objectIdSchema,
   }),
 });
