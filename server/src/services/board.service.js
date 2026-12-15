@@ -26,6 +26,7 @@ function formatList(list) {
     id: list._id,
     boardId: list.boardId,
     title: list.title,
+    color: list.color || "default",
     position: list.position,
     limit: list.limit,
     archived: list.archived,
@@ -114,6 +115,7 @@ export async function createList({ boardId, title }) {
 
 export async function updateList(list, updates) {
   if (updates.title !== undefined) list.title = updates.title;
+  if (updates.color !== undefined) list.color = updates.color;
   if (updates.limit !== undefined) list.limit = updates.limit;
   if (updates.archived !== undefined) list.archived = updates.archived;
   if (updates.position !== undefined) list.position = updates.position;

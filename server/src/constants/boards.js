@@ -21,3 +21,12 @@ export const BOARD_TEMPLATES = Object.freeze({
   bug: ["Reported", "Triaging", "Fixing", "Verified"],
   content: ["Ideas", "Drafting", "Review", "Published"],
 });
+
+export const LIST_COLORS = Object.freeze([
+  "default",
+  "blue",
+  "amber",
+  "sage",
+  "rose",
+  "plum",
+]);

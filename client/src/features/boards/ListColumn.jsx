@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Ellipsis } from "lucide-react";
+import { LIST_COLORS, LIST_COLOR_MAP } from "../../constants/boardColors";
 import { CardItem } from "./CardItem";
 import { QuickAddCard } from "./QuickAddCard";
 
@@ -32,7 +33,27 @@ export function ListColumn({
   const [limitInput, setLimitInput] = useState(
     list.limit ? String(list.limit) : ""
   );
+  const menuRef = useRef(null);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onMouseDown(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const listTone = LIST_COLOR_MAP[list.color] || LIST_COLOR_MAP.default;
   const atLimit =
     typeof list.limit === "number" && cards.length >= list.limit;
 
@@ -59,10 +80,10 @@ export function ListColumn({
   return (
     <section
       aria-label={list.title}
-      className="w-[256px] shrink-0 rounded-list bg-col p-2.5 flex flex-col max-h-full"
+      className={`w-[256px] shrink-0 rounded-list border p-2.5 flex flex-col max-h-full transition-colors ${listTone.colClass}`}
     >
       {/* List header */}
-      <div className="relative flex items-center justify-between gap-2 px-1 pb-2.5">
+      <div ref={menuRef} className="relative flex items-center justify-between gap-2 px-1 pb-2.5">
         {renaming ? (
           <form onSubmit={handleRenameSubmit} className="flex-1">
             <input
@@ -82,6 +103,11 @@ export function ListColumn({
           </form>
         ) : (
           <div className="flex items-center gap-2 min-w-0">
+            {list.color && list.color !== "default" && (
+              <span
+                className={`w-2 h-2 shrink-0 rounded-full ${listTone.dotClass}`}
+              />
+            )}
             <h2 className="text-[13.5px] font-semibold text-ink truncate">
               {list.title}
             </h2>
@@ -114,7 +140,7 @@ export function ListColumn({
         )}
 
         {menuOpen && canEdit && (
-          <div className="absolute right-0 top-8 w-[176px] z-30 rounded-card border border-line bg-card p-1.5 shadow-lift space-y-0.5 text-[13px]">
+          <div className="absolute right-0 top-8 w-[196px] z-30 rounded-card border border-line bg-card p-1.5 shadow-lift space-y-1 text-[13px]">
             <button
               type="button"
               onClick={() => {
@@ -137,6 +163,34 @@ export function ListColumn({
             >
               Set list limit
             </button>
+
+            <div className="px-2.5 py-1.5 border-y border-line space-y-1.5">
+              <span className="block text-[11.5px] font-medium text-muted">
+                Color
+              </span>
+              <div className="flex items-center gap-1.5">
+                {LIST_COLORS.map((c) => {
+                  const active = (list.color || "default") === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-label={`Set list color ${c.name}`}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onUpdateList({ listId: list.id, color: c.id });
+                      }}
+                      className={`w-5 h-5 rounded-[5px] border cursor-pointer ${
+                        c.swatchClass
+                      } ${
+                        active ? "border-2 border-acc" : "border-line"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => {

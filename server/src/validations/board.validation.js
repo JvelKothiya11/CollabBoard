@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BOARD_COLORS, BOARD_TEMPLATES } from "../constants/boards.js";
+import { BOARD_COLORS, BOARD_TEMPLATES, LIST_COLORS } from "../constants/boards.js";
 import { objectIdSchema } from "./common.js";
 
 const templateKeys = Object.keys(BOARD_TEMPLATES);
@@ -54,6 +54,7 @@ export const updateListSchema = z.object({
   body: z
     .object({
       title: z.string().trim().min(1).max(80).optional(),
+      color: z.enum(LIST_COLORS).optional(),
       position: z.number().finite().positive().optional(),
       limit: z.number().int().min(1).max(100).nullable().optional(),
       archived: z.boolean().optional(),

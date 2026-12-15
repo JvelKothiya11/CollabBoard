@@ -101,6 +101,18 @@ describe("Kanban API (Boards, Lists, Cards)", () => {
       .get(`/api/v1/boards/${boardId}`)
       .set("Authorization", `Bearer ${editor.token}`);
     const [list1, list2] = boardGet.body.data.lists;
+    const listColorRes = await request(app)
+      .patch(`/api/v1/lists/${list1.id}`)
+      .set("Authorization", `Bearer ${editor.token}`)
+      .send({ color: "sage" });
+    assert.equal(listColorRes.status, 200);
+    assert.equal(listColorRes.body.data.list.color, "sage");
+
+    const badListColor = await request(app)
+      .patch(`/api/v1/lists/${list1.id}`)
+      .set("Authorization", `Bearer ${editor.token}`)
+      .send({ color: "neon" });
+    assert.equal(badListColor.status, 400);
 
     // Create two cards in list1
     const c1 = await request(app)

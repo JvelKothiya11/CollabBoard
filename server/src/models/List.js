@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { LIST_COLORS } from "../constants/boards.js";
 
 const listSchema = new mongoose.Schema(
   {
@@ -17,6 +18,11 @@ const listSchema = new mongoose.Schema(
     position: {
       type: Number,
       required: true,
+    },
+    color: {
+      type: String,
+      enum: LIST_COLORS,
+      default: "default",
     },
     limit: {
       type: Number,
