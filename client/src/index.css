@@ -29,6 +29,12 @@
   --color-label-research-bg: var(--l-research-bg);
   --color-label-infra: var(--l-infra);
   --color-label-infra-bg: var(--l-infra-bg);
+  --color-label-teal: var(--l-teal);
+  --color-label-teal-bg: var(--l-teal-bg);
+  --color-label-orange: var(--l-orange);
+  --color-label-orange-bg: var(--l-orange-bg);
+  --color-label-gray: var(--l-gray);
+  --color-label-gray-bg: var(--l-gray-bg);
 
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;

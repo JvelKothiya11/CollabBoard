@@ -251,6 +251,11 @@ export function useBoardSocket({
         return;
       }
 
+      if (payload.syncCards) {
+        queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+        return;
+      }
+
       queryClient.setQueryData(["board", boardId], (prev) =>
         prev ? { ...prev, board: payload.board } : prev
       );

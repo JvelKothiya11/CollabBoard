@@ -12,6 +12,7 @@ export function ListColumn({
   membersById,
   editingByCard = {},
   settledCardIds = {},
+  dimmedCardIds = null,
   canEdit,
   isQuickAddOpen,
   onOpenQuickAdd,
@@ -246,6 +247,7 @@ export function ListColumn({
               membersById={membersById}
               editingBy={editingByCard[card.id]}
               isSettled={Boolean(settledCardIds[card.id])}
+              isDimmed={dimmedCardIds ? dimmedCardIds.has(card.id) : false}
               canEdit={canEdit}
               onOpen={onOpenCard}
             />

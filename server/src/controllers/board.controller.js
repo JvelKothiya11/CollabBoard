@@ -4,11 +4,14 @@ import {
 } from "../services/activity.service.js";
 import {
   createBoard,
+  createBoardLabel,
   createList,
   deleteBoard,
+  deleteBoardLabel,
   getBoardWithLists,
   listWorkspaceBoards,
   updateBoard,
+  updateBoardLabel,
   updateList,
 } from "../services/board.service.js";
 import { emitBoardEvent } from "../sockets/emitter.js";
@@ -125,6 +128,51 @@ export async function listActivityHandler(req, res) {
   res.status(200).json({
     success: true,
     data,
+    error: null,
+  });
+}
+
+export async function createBoardLabelHandler(req, res) {
+  const { board, label } = await createBoardLabel({
+    board: req.board,
+    name: req.body.name,
+    color: req.body.color,
+  });
+  emitBoardEvent(req, board.id, "board:updated", { board });
+
+  res.status(201).json({
+    success: true,
+    data: { board, label },
+    error: null,
+  });
+}
+
+export async function updateBoardLabelHandler(req, res) {
+  const { board, label } = await updateBoardLabel({
+    board: req.board,
+    labelId: req.params.labelId,
+    name: req.body.name,
+    color: req.body.color,
+  });
+  emitBoardEvent(req, board.id, "board:updated", { board, syncCards: true });
+
+  res.status(200).json({
+    success: true,
+    data: { board, label },
+    error: null,
+  });
+}
+
+export async function deleteBoardLabelHandler(req, res) {
+  const board = await deleteBoardLabel({
+    board: req.board,
+    labelId: req.params.labelId,
+  });
+  emitBoardEvent(req, board.id, "board:updated", { board, syncCards: true });
+
+  res.status(200).json({
+    success: true,
+    data: { board },
     error: null,
   });
 }

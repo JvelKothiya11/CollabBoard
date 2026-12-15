@@ -1,19 +1,25 @@
 import { Router } from "express";
 import { ROLES } from "../constants/roles.js";
 import {
+  createBoardLabelHandler,
   createListHandler,
   deleteBoardHandler,
+  deleteBoardLabelHandler,
   getBoardHandler,
   listActivityHandler,
   updateBoardHandler,
+  updateBoardLabelHandler,
 } from "../controllers/board.controller.js";
 import { authenticate } from "../middleware/auth.js";
 import { requireBoardRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
 import {
   boardIdParamSchema,
+  createBoardLabelSchema,
   createListSchema,
+  deleteBoardLabelSchema,
   listActivitySchema,
+  updateBoardLabelSchema,
   updateBoardSchema,
 } from "../validations/board.validation.js";
 
@@ -45,6 +51,24 @@ router.get(
   validate(listActivitySchema),
   requireBoardRole(),
   listActivityHandler
+);
+router.post(
+  "/:id/labels",
+  validate(createBoardLabelSchema),
+  requireBoardRole(ROLES.OWNER, ROLES.EDITOR),
+  createBoardLabelHandler
+);
+router.patch(
+  "/:id/labels/:labelId",
+  validate(updateBoardLabelSchema),
+  requireBoardRole(ROLES.OWNER, ROLES.EDITOR),
+  updateBoardLabelHandler
+);
+router.delete(
+  "/:id/labels/:labelId",
+  validate(deleteBoardLabelSchema),
+  requireBoardRole(ROLES.OWNER),
+  deleteBoardLabelHandler
 );
 
 export default router;

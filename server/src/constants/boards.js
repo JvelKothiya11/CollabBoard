@@ -13,6 +13,17 @@ export const LABEL_COLORS = Object.freeze([
   "bug",
   "research",
   "infra",
+  "teal",
+  "orange",
+  "gray",
+]);
+
+export const DEFAULT_BOARD_LABELS = Object.freeze([
+  { name: "Design", color: "design" },
+  { name: "Backend", color: "backend" },
+  { name: "Bug", color: "bug" },
+  { name: "Research", color: "research" },
+  { name: "Infra", color: "infra" },
 ]);
 
 export const BOARD_TEMPLATES = Object.freeze({

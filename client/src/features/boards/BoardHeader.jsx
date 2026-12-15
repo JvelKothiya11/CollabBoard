@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Activity, Ellipsis, Lock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Activity, Ellipsis, Lock, SlidersHorizontal, X } from "lucide-react";
 import { BOARD_COLORS } from "../../constants/boardColors";
+import { FilterPopover } from "./FilterPopover";
 import { PresenceAvatars } from "./PresenceAvatars";
 
 export function BoardHeader({
@@ -10,10 +11,21 @@ export function BoardHeader({
   role,
   ownerName,
   presenceUsers = [],
+  members = [],
+  availableLabels,
   membersById,
+  currentUserId,
   isOffline = false,
+  filterOpen = false,
+  onToggleFilter,
+  filters,
+  filterChips = [],
+  matchCount = 0,
+  onToggleFilterValue,
+  onClearFilters,
   activityOpen = false,
   onToggleActivity,
+  onOpenLabels,
   onUpdateBoard,
   onDeleteBoard,
 }) {
@@ -23,6 +35,39 @@ export function BoardHeader({
   const [renaming, setRenaming] = useState(false);
   const [titleInput, setTitleInput] = useState(board.title);
   const [menuOpen, setMenuOpen] = useState(false);
+  const filterWrapRef = useRef(null);
+  const menuWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!filterOpen && !menuOpen) return;
+    function onMouseDown(e) {
+      if (
+        filterOpen &&
+        filterWrapRef.current &&
+        !filterWrapRef.current.contains(e.target)
+      ) {
+        onToggleFilter?.(false);
+      }
+      if (
+        menuOpen &&
+        menuWrapRef.current &&
+        !menuWrapRef.current.contains(e.target)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key !== "Escape") return;
+      if (filterOpen) onToggleFilter?.(false);
+      if (menuOpen) setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [filterOpen, menuOpen, onToggleFilter]);
 
   async function handleRenameSubmit(e) {
     e.preventDefault();
@@ -80,8 +125,59 @@ export function BoardHeader({
         </p>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 relative">
+      <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
         <PresenceAvatars users={presenceUsers} membersById={membersById} />
+
+        {filterChips.map((chip) => (
+          <button
+            key={`${chip.key}-${chip.value}`}
+            type="button"
+            onClick={() => onToggleFilterValue?.(chip.key, chip.value)}
+            title={`Remove ${chip.label} filter`}
+            className="h-[28px] px-2.5 rounded-chip border border-acc/40 bg-acc-soft text-acc text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-acc-soft/80 cursor-pointer"
+          >
+            <span>{chip.label}</span>
+            <X size={12} />
+          </button>
+        ))}
+
+        <div ref={filterWrapRef} className="relative">
+          <button
+            type="button"
+            aria-expanded={filterOpen}
+            aria-pressed={filterOpen || filterChips.length > 0}
+            onClick={() => onToggleFilter?.()}
+            title="Filter cards (F)"
+            className={`h-[34px] px-3 rounded-ctl border text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              filterOpen || filterChips.length > 0
+                ? "border-acc bg-acc-soft text-acc"
+                : "border-line bg-card text-muted hover:text-ink"
+            }`}
+          >
+            <SlidersHorizontal size={14} />
+            Filter
+            {filterChips.length > 0 && (
+              <span className="font-mono text-[11px] bg-acc text-acc-on rounded-full px-1.5 leading-[16px]">
+                {filterChips.length}
+              </span>
+            )}
+          </button>
+
+          {filterOpen && filters && (
+            <div className="absolute right-0 top-10 z-30">
+              <FilterPopover
+                filters={filters}
+                members={members}
+                availableLabels={availableLabels}
+                currentUserId={currentUserId}
+                matchCount={matchCount}
+                totalCount={cardCount}
+                onToggleFilter={onToggleFilterValue}
+                onClearFilters={onClearFilters}
+              />
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
@@ -106,7 +202,7 @@ export function BoardHeader({
         )}
 
         {canEdit && (
-          <>
+          <div ref={menuWrapRef} className="relative">
             <button
               type="button"
               aria-label="Board menu"
@@ -161,6 +257,16 @@ export function BoardHeader({
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
+                      onOpenLabels?.();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-ctl text-left text-ink hover:bg-col cursor-pointer"
+                  >
+                    Edit labels
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
                       onUpdateBoard({ archived: true });
                     }}
                     className="w-full px-2.5 py-1.5 rounded-ctl text-left text-ink hover:bg-col cursor-pointer"
@@ -182,7 +288,7 @@ export function BoardHeader({
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

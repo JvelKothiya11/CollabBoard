@@ -1,5 +1,22 @@
 import mongoose from "mongoose";
-import { BOARD_COLORS } from "../constants/boards.js";
+import { BOARD_COLORS, LABEL_COLORS } from "../constants/boards.js";
+
+const boardLabelSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 60,
+    },
+    color: {
+      type: String,
+      enum: LABEL_COLORS,
+      required: true,
+    },
+  },
+  { _id: true }
+);
 
 const boardSchema = new mongoose.Schema(
   {
@@ -20,6 +37,10 @@ const boardSchema = new mongoose.Schema(
       type: String,
       enum: BOARD_COLORS,
       default: "blue",
+    },
+    labels: {
+      type: [boardLabelSchema],
+      default: undefined,
     },
     archived: {
       type: Boolean,

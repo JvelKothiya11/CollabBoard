@@ -40,6 +40,12 @@
   --l-research-bg: #DCE8D5;
   --l-infra: #4F2F6B;
   --l-infra-bg: #E6DCEE;
+  --l-teal: #185A4E;
+  --l-teal-bg: #D5EAE4;
+  --l-orange: #8A4410;
+  --l-orange-bg: #F6DFCB;
+  --l-gray: #4A453C;
+  --l-gray-bg: #E3DFD5;
 }
 
 [data-theme="dark"] {
@@ -74,4 +80,10 @@
   --l-research-bg: #2A3A25;
   --l-infra: #C9A5E3;
   --l-infra-bg: #35243F;
+  --l-teal: #7CC4B0;
+  --l-teal-bg: #1E3430;
+  --l-orange: #F0B67F;
+  --l-orange-bg: #3E2A1B;
+  --l-gray: #C7C1B5;
+  --l-gray-bg: #2E2B26;
 }

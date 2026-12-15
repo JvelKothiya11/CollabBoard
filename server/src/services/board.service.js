@@ -1,15 +1,24 @@
-import { BOARD_TEMPLATES } from "../constants/boards.js";
+import { BOARD_TEMPLATES, DEFAULT_BOARD_LABELS } from "../constants/boards.js";
 import { formatCard } from "./card.service.js";
 import { Activity } from "../models/Activity.js";
 import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
 import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
+import { AppError } from "../utils/AppError.js";
 import {
   POSITION_STEP,
   needsRebalance,
   rebalanceOrderedDocs,
 } from "../utils/positioning.js";
+
+function formatBoardLabel(label) {
+  return {
+    id: label._id,
+    name: label.name,
+    color: label.color,
+  };
+}
 
 function formatBoard(board) {
   return {
@@ -17,10 +26,19 @@ function formatBoard(board) {
     workspaceId: board.workspaceId,
     title: board.title,
     color: board.color,
+    labels: (board.labels || []).map(formatBoardLabel),
     archived: board.archived,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   };
+}
+
+async function ensureBoardLabels(board) {
+  if (!Array.isArray(board.labels)) {
+    board.labels = DEFAULT_BOARD_LABELS.map((l) => ({ ...l }));
+    await board.save();
+  }
+  return board;
 }
 
 function formatList(list) {
@@ -45,7 +63,12 @@ export async function listWorkspaceBoards(workspaceId, { archived = false } = {}
 }
 
 export async function createBoard({ workspaceId, title, color, template }) {
-  const board = await Board.create({ workspaceId, title, color });
+  const board = await Board.create({
+    workspaceId,
+    title,
+    color,
+    labels: DEFAULT_BOARD_LABELS.map((l) => ({ ...l })),
+  });
 
   const templateLists = BOARD_TEMPLATES[template] || [];
   if (templateLists.length > 0) {
@@ -67,6 +90,7 @@ export async function createBoard({ workspaceId, title, color, template }) {
 }
 
 export async function getBoardWithLists(board, membership) {
+  await ensureBoardLabels(board);
   const [lists, cards, commentRows] = await Promise.all([
     List.find({ boardId: board._id, archived: false }).sort({
       position: 1,
@@ -152,4 +176,82 @@ export async function updateList(list, updates) {
   }
 
   return formatList(list);
+}
+
+export async function createBoardLabel({ board, name, color }) {
+  await ensureBoardLabels(board);
+  const exists = board.labels.some(
+    (l) => l.name.toLowerCase() === name.toLowerCase()
+  );
+  if (exists) {
+    throw new AppError("A label with this name already exists on the board", 409);
+  }
+
+  board.labels.push({ name, color });
+  await board.save();
+  const created = board.labels[board.labels.length - 1];
+  return { board: formatBoard(board), label: formatBoardLabel(created) };
+}
+
+export async function updateBoardLabel({ board, labelId, name, color }) {
+  await ensureBoardLabels(board);
+  const label = board.labels.id(labelId);
+  if (!label) {
+    throw new AppError("Label not found", 404);
+  }
+
+  if (
+    name !== undefined &&
+    board.labels.some(
+      (l) =>
+        String(l._id) !== String(labelId) &&
+        l.name.toLowerCase() === name.toLowerCase()
+    )
+  ) {
+    throw new AppError("A label with this name already exists on the board", 409);
+  }
+
+  const oldName = label.name;
+  const oldColor = label.color;
+
+  if (name !== undefined) label.name = name;
+  if (color !== undefined) label.color = color;
+
+  await board.save();
+
+  if (oldName !== label.name || oldColor !== label.color) {
+    await Card.updateMany(
+      { boardId: board._id },
+      {
+        $set: {
+          "labels.$[elem].name": label.name,
+          "labels.$[elem].color": label.color,
+        },
+      },
+      {
+        arrayFilters: [{ "elem.name": oldName, "elem.color": oldColor }],
+      }
+    );
+  }
+
+  return { board: formatBoard(board), label: formatBoardLabel(label) };
+}
+
+export async function deleteBoardLabel({ board, labelId }) {
+  await ensureBoardLabels(board);
+  const label = board.labels.id(labelId);
+  if (!label) {
+    throw new AppError("Label not found", 404);
+  }
+
+  const { name, color } = label;
+  board.labels.pull(labelId);
+  await board.save();
+
+  await Card.updateMany(
+    { boardId: board._id },
+    { $pull: { labels: { name, color } } }
+  );
+
+  return formatBoard(board);
 }

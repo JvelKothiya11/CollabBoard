@@ -13,25 +13,19 @@ import {
 } from "lucide-react";
 import { getApiErrorMessage } from "../../api/auth.api";
 import {
+  createBoardLabelRequest,
   deleteCardRequest,
   moveCardRequest,
   updateCardRequest,
 } from "../../api/boards.api";
+import {
+  LABEL_COLOR_PALETTE,
+  LABEL_STYLE_MAP,
+  collectBoardLabels,
+} from "../../constants/labelColors";
 import { useToastStore } from "../../store/toastStore";
 import { calculatePosition } from "../../utils/positioning";
 import { CommentsPanel } from "./CommentsPanel";
-
-const LABEL_PRESETS = [
-  { name: "Design", color: "design", cls: "bg-label-design-bg text-label-design" },
-  { name: "Backend", color: "backend", cls: "bg-label-backend-bg text-label-backend" },
-  { name: "Bug", color: "bug", cls: "bg-label-bug-bg text-label-bug" },
-  { name: "Research", color: "research", cls: "bg-label-research-bg text-label-research" },
-  { name: "Infra", color: "infra", cls: "bg-label-infra-bg text-label-infra" },
-];
-
-const LABEL_STYLE_MAP = Object.fromEntries(
-  LABEL_PRESETS.map((p) => [p.color, p.cls])
-);
 
 const AVATAR_TONES = [
   "bg-label-design-bg text-label-design",
@@ -74,12 +68,14 @@ function getDueBadge(dueDate) {
 function CardModalInner({
   card,
   boardId,
+  boardLabels: boardLabelDefs = [],
   lists,
   cards,
   members,
   role,
   typingUsers = [],
   onTyping,
+  onOpenLabels,
   onClose,
 }) {
   const queryClient = useQueryClient();
@@ -96,6 +92,8 @@ function CardModalInner({
 
   const [openPopover, setOpenPopover] = useState(null);
   const [newCheckText, setNewCheckText] = useState("");
+  const [labelQuery, setLabelQuery] = useState("");
+  const [newLabelColor, setNewLabelColor] = useState("backend");
 
   const dateInputRef = useRef(null);
 
@@ -238,15 +236,70 @@ function CardModalInner({
 
   function toggleLabel(preset) {
     const exists = (card.labels || []).some(
-      (l) => l.color === preset.color && l.name === preset.name
+      (l) =>
+        l.color === preset.color &&
+        l.name.toLowerCase() === preset.name.toLowerCase()
     );
     const nextLabels = exists
       ? card.labels.filter(
-          (l) => !(l.color === preset.color && l.name === preset.name)
+          (l) =>
+            !(
+              l.color === preset.color &&
+              l.name.toLowerCase() === preset.name.toLowerCase()
+            )
         )
       : [...(card.labels || []), { name: preset.name, color: preset.color }];
     saveFields({ labels: nextLabels }, { bypassConflict: true });
   }
+
+  async function handleCreateCustomLabel(e) {
+    e?.preventDefault();
+    const trimmed = labelQuery.trim();
+    if (!trimmed) return;
+    const existing = boardLabels.find(
+      (l) => l.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    const customLabel = existing
+      ? { name: existing.name, color: existing.color }
+      : { name: trimmed.slice(0, 60), color: newLabelColor };
+
+    if (!existing) {
+      try {
+        await createBoardLabelRequest({
+          boardId,
+          name: customLabel.name,
+          color: customLabel.color,
+        });
+        queryClient.invalidateQueries({ queryKey: ["board", boardId] });
+      } catch (err) {
+        addToast({ message: getApiErrorMessage(err), tone: "danger" });
+      }
+    }
+
+    const alreadyOnCard = (card.labels || []).some(
+      (l) =>
+        l.color === customLabel.color &&
+        l.name.toLowerCase() === customLabel.name.toLowerCase()
+    );
+    if (!alreadyOnCard) {
+      saveFields(
+        { labels: [...(card.labels || []), customLabel] },
+        { bypassConflict: true }
+      );
+    }
+    setLabelQuery("");
+  }
+
+  const boardLabels = collectBoardLabels(cards, boardLabelDefs);
+  const trimmedLabelQuery = labelQuery.trim();
+  const filteredLabels = trimmedLabelQuery
+    ? boardLabels.filter((l) =>
+        l.name.toLowerCase().includes(trimmedLabelQuery.toLowerCase())
+      )
+    : boardLabels;
+  const hasExactLabelMatch = boardLabels.some(
+    (l) => l.name.toLowerCase() === trimmedLabelQuery.toLowerCase()
+  );
 
   function toggleAssignee(userId) {
     const currentIds = (card.assignees || []).map(String);
@@ -465,12 +518,22 @@ function CardModalInner({
             <div ref={labelsPopoverRef} className="flex flex-wrap items-center gap-2 relative">
               {(card.labels || []).map((lbl, idx) => (
                 <span
-                  key={`${lbl.name}-${idx}`}
-                  className={`rounded-chip px-2.5 py-0.5 text-[12px] font-medium ${
+                  key={`${lbl.name}-${lbl.color}-${idx}`}
+                  className={`rounded-chip px-2.5 py-0.5 text-[12px] font-medium inline-flex items-center gap-1 ${
                     LABEL_STYLE_MAP[lbl.color] || LABEL_STYLE_MAP.backend
                   }`}
                 >
                   {lbl.name}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      aria-label={`Remove label ${lbl.name}`}
+                      onClick={() => toggleLabel(lbl)}
+                      className="hover:opacity-70 cursor-pointer"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
                 </span>
               ))}
 
@@ -478,9 +541,11 @@ function CardModalInner({
                 <button
                   type="button"
                   onClick={() =>
-                    setOpenPopover((prev) =>
-                      prev === "labels" ? null : "labels"
-                    )
+                    setOpenPopover((prev) => {
+                      if (prev === "labels") return null;
+                      setLabelQuery("");
+                      return "labels";
+                    })
                   }
                   className="h-[24px] px-2 rounded-chip border border-line bg-canvas text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                 >
@@ -490,27 +555,96 @@ function CardModalInner({
               )}
 
               {openPopover === "labels" && canEdit && (
-                <div className="absolute left-0 top-8 w-[220px] z-30 rounded-card border border-line bg-card p-2 shadow-lift space-y-1">
-                  {LABEL_PRESETS.map((preset) => {
-                    const active = (card.labels || []).some(
-                      (l) => l.color === preset.color && l.name === preset.name
-                    );
-                    return (
-                      <button
-                        key={preset.color}
-                        type="button"
-                        onClick={() => toggleLabel(preset)}
-                        className="w-full px-2 py-1.5 rounded-ctl flex items-center justify-between hover:bg-col cursor-pointer"
-                      >
-                        <span
-                          className={`rounded-chip px-2 py-0.5 text-[11.5px] font-medium ${preset.cls}`}
+                <div className="absolute left-0 top-8 w-[264px] z-30 rounded-card border border-line bg-card p-2.5 shadow-lift space-y-2">
+                  <form onSubmit={handleCreateCustomLabel}>
+                    <input
+                      type="text"
+                      autoFocus
+                      maxLength={60}
+                      value={labelQuery}
+                      onChange={(e) => setLabelQuery(e.target.value)}
+                      placeholder="Search or create label..."
+                      className="w-full h-[30px] rounded-ctl border border-line bg-canvas px-2.5 text-[12.5px] text-ink placeholder:text-muted/60 focus:border-acc focus:outline-none"
+                    />
+                  </form>
+
+                  <div className="max-h-[180px] overflow-y-auto space-y-0.5">
+                    {filteredLabels.map((preset) => {
+                      const active = (card.labels || []).some(
+                        (l) =>
+                          l.color === preset.color &&
+                          l.name.toLowerCase() === preset.name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={`${preset.name}-${preset.color}`}
+                          type="button"
+                          onClick={() => toggleLabel(preset)}
+                          className="w-full px-2 py-1.5 rounded-ctl flex items-center justify-between hover:bg-col cursor-pointer"
                         >
-                          {preset.name}
+                          <span
+                            className={`rounded-chip px-2 py-0.5 text-[11.5px] font-medium truncate max-w-[190px] ${
+                              LABEL_STYLE_MAP[preset.color] ||
+                              LABEL_STYLE_MAP.backend
+                            }`}
+                          >
+                            {preset.name}
+                          </span>
+                          {active && <Check size={14} className="text-acc shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {trimmedLabelQuery && !hasExactLabelMatch && (
+                    <div className="pt-2 border-t border-line space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-muted">
+                          Color
                         </span>
-                        {active && <Check size={14} className="text-acc" />}
+                        <div className="flex items-center gap-1.5">
+                          {LABEL_COLOR_PALETTE.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              aria-label={`Label color ${c.label}`}
+                              onClick={() => setNewLabelColor(c.id)}
+                              className={`w-4 h-4 rounded-full cursor-pointer ${c.swatchCls} ${
+                                newLabelColor === c.id
+                                  ? "ring-2 ring-acc ring-offset-1 ring-offset-card"
+                                  : "opacity-75 hover:opacity-100"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCreateCustomLabel}
+                        className="w-full h-[30px] px-2.5 rounded-ctl bg-acc text-acc-on text-[12px] font-medium flex items-center justify-center gap-1.5 hover:bg-acc-hover cursor-pointer"
+                      >
+                        <Plus size={13} />
+                        <span className="truncate">
+                          Create &ldquo;{trimmedLabelQuery}&rdquo;
+                        </span>
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
+
+                  {onOpenLabels && (
+                    <div className="pt-1.5 border-t border-line">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenPopover(null);
+                          onOpenLabels();
+                        }}
+                        className="w-full px-2 py-1 rounded-ctl text-left text-[12px] font-medium text-muted hover:text-ink hover:bg-col cursor-pointer"
+                      >
+                        Edit board labels
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -871,12 +1005,14 @@ function CardModalInner({
 export function CardModal({
   card,
   boardId,
+  boardLabels,
   lists,
   cards,
   members,
   role,
   typingUsers,
   onTyping,
+  onOpenLabels,
   onClose,
 }) {
   if (!card) return null;
@@ -886,12 +1022,14 @@ export function CardModal({
       key={card.id}
       card={card}
       boardId={boardId}
+      boardLabels={boardLabels}
       lists={lists}
       cards={cards}
       members={members}
       role={role}
       typingUsers={typingUsers}
       onTyping={onTyping}
+      onOpenLabels={onOpenLabels}
       onClose={onClose}
     />
   );
