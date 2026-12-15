@@ -120,3 +120,17 @@ export async function listBoardActivityRequest({
   });
   return res.data.data;
 }
+
+export async function searchBoardCardsRequest({ boardId, q, limit = 20 }) {
+  const res = await apiClient.get(`/boards/${boardId}/search`, {
+    params: { q, limit },
+  });
+  return res.data.data.cards;
+}
+
+export async function searchWorkspaceCardsRequest({ workspaceId, q, limit = 20 }) {
+  const res = await apiClient.get(`/workspaces/${workspaceId}/search`, {
+    params: { q, limit },
+  });
+  return res.data.data.cards;
+}

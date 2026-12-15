@@ -1,6 +1,20 @@
 import { Bell, Menu, Plus, Search } from "lucide-react";
 
-export function TopBar({ canInvite, onOpenMobileNav, onOpenInvite }) {
+function getModKeyLabel() {
+  if (typeof navigator === "undefined") return "Ctrl";
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "")
+    ? "Cmd"
+    : "Ctrl";
+}
+
+export function TopBar({
+  canInvite,
+  onOpenMobileNav,
+  onOpenInvite,
+  onOpenPalette,
+}) {
+  const modKey = getModKeyLabel();
+
   return (
     <header className="h-[64px] shrink-0 border-b border-line bg-canvas px-4 sm:px-8 flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -15,7 +29,8 @@ export function TopBar({ canInvite, onOpenMobileNav, onOpenInvite }) {
 
         <button
           type="button"
-          title="Command palette (coming in Milestone 4)"
+          onClick={onOpenPalette}
+          title={`Search or run a command (${modKey}+K)`}
           className="w-full max-w-[380px] h-[36px] rounded-card border border-line bg-card px-3 flex items-center justify-between gap-2 text-muted hover:border-muted/60 cursor-pointer"
         >
           <span className="flex items-center gap-2 text-[13.5px] truncate">
@@ -26,7 +41,7 @@ export function TopBar({ canInvite, onOpenMobileNav, onOpenInvite }) {
           </span>
           <span className="hidden sm:inline-flex items-center gap-1 shrink-0 font-mono text-[11px]">
             <kbd className="px-1.5 py-0.5 rounded-chip bg-col border border-line">
-              Ctrl
+              {modKey}
             </kbd>
             <kbd className="px-1.5 py-0.5 rounded-chip bg-col border border-line">
               K

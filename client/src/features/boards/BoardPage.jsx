@@ -30,6 +30,7 @@ import {
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { collectBoardLabels } from "../../constants/labelColors";
 import { useAuthStore } from "../../store/authStore";
+import { useRecentStore } from "../../store/recentStore";
 import { useToastStore } from "../../store/toastStore";
 import {
   DUE_FILTERS,
@@ -54,6 +55,7 @@ export function BoardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
+  const recordRecent = useRecentStore((s) => s.recordRecent);
   const addToast = useToastStore((s) => s.addToast);
   const { activeWorkspace, workspaceDetails } = useOutletContext();
 
@@ -102,6 +104,28 @@ export function BoardPage() {
     () => cards.find((c) => c.id === openCardId) || null,
     [cards, openCardId]
   );
+
+  useEffect(() => {
+    if (!boardData?.board?.id) return;
+    recordRecent({
+      id: boardData.board.id,
+      type: "board",
+      title: boardData.board.title,
+      subtitle: "Board",
+      path: `/boards/${boardData.board.id}`,
+    });
+  }, [boardData?.board?.id, boardData?.board?.title, recordRecent]);
+
+  useEffect(() => {
+    if (!openCard) return;
+    recordRecent({
+      id: openCard.id,
+      type: "card",
+      title: openCard.title,
+      subtitle: boardData?.board?.title || "Card",
+      path: `/boards/${boardId}?card=${openCard.id}`,
+    });
+  }, [openCard, boardId, boardData?.board?.title, recordRecent]);
 
   const filters = useMemo(
     () => parseBoardFilters(searchParams),

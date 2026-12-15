@@ -3,6 +3,7 @@ import { ROLES } from "../constants/roles.js";
 import {
   createBoardHandler,
   listBoards,
+  searchWorkspaceHandler,
 } from "../controllers/board.controller.js";
 import {
   create,
@@ -19,6 +20,7 @@ import { validate } from "../middleware/validate.js";
 import {
   createBoardSchema,
   listBoardsSchema,
+  searchCardsSchema,
 } from "../validations/board.validation.js";
 import {
   createWorkspaceSchema,
@@ -75,6 +77,12 @@ router.post(
   validate(createBoardSchema),
   requireWorkspaceRole(ROLES.OWNER, ROLES.EDITOR),
   createBoardHandler
+);
+router.get(
+  "/:id/search",
+  validate(searchCardsSchema),
+  requireWorkspaceRole(),
+  searchWorkspaceHandler
 );
 
 export default router;

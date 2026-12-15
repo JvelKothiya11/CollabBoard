@@ -7,6 +7,7 @@ import {
   deleteBoardLabelHandler,
   getBoardHandler,
   listActivityHandler,
+  searchBoardHandler,
   updateBoardHandler,
   updateBoardLabelHandler,
 } from "../controllers/board.controller.js";
@@ -19,6 +20,7 @@ import {
   createListSchema,
   deleteBoardLabelSchema,
   listActivitySchema,
+  searchCardsSchema,
   updateBoardLabelSchema,
   updateBoardSchema,
 } from "../validations/board.validation.js";
@@ -69,6 +71,12 @@ router.delete(
   validate(deleteBoardLabelSchema),
   requireBoardRole(ROLES.OWNER),
   deleteBoardLabelHandler
+);
+router.get(
+  "/:id/search",
+  validate(searchCardsSchema),
+  requireBoardRole(),
+  searchBoardHandler
 );
 
 export default router;
