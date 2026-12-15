@@ -1,4 +1,9 @@
+import { Comment } from "../models/Comment.js";
 import { logBoardActivity } from "../services/activity.service.js";
+import {
+  createNotificationsForUsers,
+  extractMentionedUserIds,
+} from "../services/notification.service.js";
 import {
   createComment,
   deleteComment,
@@ -45,6 +50,55 @@ export async function createCommentHandler(req, res) {
       isReply: Boolean(comment.parentId),
     },
   });
+
+  const mentionedIds = (
+    await extractMentionedUserIds({
+      text: comment.text,
+      workspaceId: req.board.workspaceId,
+    })
+  ).filter((id) => id !== String(req.user.id));
+
+  if (mentionedIds.length > 0) {
+    await createNotificationsForUsers(req, {
+      recipientIds: mentionedIds,
+      actorId: req.user.id,
+      workspaceId: req.board.workspaceId,
+      boardId: req.board._id,
+      cardId: req.card._id,
+      commentId: comment.id,
+      type: "mention",
+      meta: {
+        cardTitle: req.card.title,
+        boardTitle: req.board.title,
+        preview,
+      },
+    });
+  }
+
+  if (comment.parentId) {
+    const parent = await Comment.findById(comment.parentId).select("authorId");
+    const parentAuthorId = parent ? String(parent.authorId) : null;
+    if (
+      parentAuthorId &&
+      parentAuthorId !== String(req.user.id) &&
+      !mentionedIds.includes(parentAuthorId)
+    ) {
+      await createNotificationsForUsers(req, {
+        recipientIds: [parentAuthorId],
+        actorId: req.user.id,
+        workspaceId: req.board.workspaceId,
+        boardId: req.board._id,
+        cardId: req.card._id,
+        commentId: comment.id,
+        type: "reply",
+        meta: {
+          cardTitle: req.card.title,
+          boardTitle: req.board.title,
+          preview,
+        },
+      });
+    }
+  }
 
   res.status(201).json({
     success: true,

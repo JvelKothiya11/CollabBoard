@@ -1,5 +1,6 @@
 import { List } from "../models/List.js";
 import { logBoardActivity } from "../services/activity.service.js";
+import { createNotificationsForUsers } from "../services/notification.service.js";
 import {
   createCard,
   deleteCard,
@@ -30,6 +31,7 @@ export async function createCardHandler(req, res) {
 }
 
 export async function updateCardHandler(req, res) {
+  const prevAssignees = new Set((req.card.assignees || []).map(String));
   const card = await updateCard({
     card: req.card,
     workspaceId: req.board.workspaceId,
@@ -49,6 +51,26 @@ export async function updateCardHandler(req, res) {
       fields,
     },
   });
+
+  if (req.body.assignees !== undefined) {
+    const addedAssignees = (card.assignees || [])
+      .map(String)
+      .filter((id) => !prevAssignees.has(id));
+    if (addedAssignees.length > 0) {
+      await createNotificationsForUsers(req, {
+        recipientIds: addedAssignees,
+        actorId: req.user.id,
+        workspaceId: req.board.workspaceId,
+        boardId: req.board._id,
+        cardId: card.id,
+        type: "assigned",
+        meta: {
+          cardTitle: card.title,
+          boardTitle: req.board.title,
+        },
+      });
+    }
+  }
 
   res.status(200).json({
     success: true,

@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getWorkspaceDetailsRequest,
   listWorkspacesRequest,
 } from "../api/workspaces.api";
 import { listWorkspaceBoardsRequest } from "../api/boards.api";
+import { listNotificationsRequest } from "../api/notifications.api";
+import { getSocket } from "../api/socket";
+import { useAuthStore } from "../store/authStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { NewBoardDialog } from "../features/boards/NewBoardDialog";
 import { WorkspaceOnboarding } from "../features/workspaces/WorkspaceOnboarding";
@@ -21,6 +24,57 @@ export function AppShell() {
   const [newBoardOpen, setNewBoardOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInitialQuery, setPaletteInitialQuery] = useState("");
+  const [inboxOpen, setInboxOpen] = useState(false);
+
+  const queryClient = useQueryClient();
+  const accessToken = useAuthStore((s) => s.accessToken);
+
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => listNotificationsRequest(),
+    enabled: Boolean(accessToken),
+  });
+
+  const notifications = notificationsQuery.data?.notifications || [];
+  const unreadCount = notificationsQuery.data?.unreadCount || 0;
+
+  useEffect(() => {
+    document.title =
+      unreadCount > 0 ? `(${unreadCount}) CollabBoard` : "CollabBoard";
+  }, [unreadCount]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    const socket = getSocket();
+    if (!socket) return;
+
+    function handleNewNotification(payload) {
+      const incoming = payload?.notification;
+      if (!incoming) return;
+
+      queryClient.setQueryData(["notifications"], (prev) => {
+        const list = prev?.notifications || [];
+        if (list.some((n) => n.id === incoming.id)) return prev;
+        return {
+          notifications: [incoming, ...list],
+          unreadCount: (prev?.unreadCount || 0) + (incoming.readAt ? 0 : 1),
+        };
+      });
+
+      if (incoming.type === "invite") {
+        queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      }
+    }
+
+    socket.on("notification:new", handleNewNotification);
+    return () => {
+      socket.off("notification:new", handleNewNotification);
+    };
+  }, [accessToken, queryClient]);
+
+  const handleToggleInbox = useCallback((explicit) => {
+    setInboxOpen((prev) => (typeof explicit === "boolean" ? explicit : !prev));
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -133,9 +187,15 @@ export function AppShell() {
           onOpenMobileNav={() => setMobileNavOpen(true)}
           onOpenInvite={() => setInviteOpen(true)}
           onOpenPalette={() => {
+            setInboxOpen(false);
             setPaletteInitialQuery("");
             setPaletteOpen(true);
           }}
+          inboxOpen={inboxOpen}
+          onToggleInbox={handleToggleInbox}
+          notifications={notifications}
+          unreadCount={unreadCount}
+          inboxLoading={notificationsQuery.isPending}
         />
 
         <main className="flex-1 px-5 py-7 sm:px-10 sm:py-8">

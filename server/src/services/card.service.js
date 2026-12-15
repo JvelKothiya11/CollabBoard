@@ -1,6 +1,7 @@
 import { Card } from "../models/Card.js";
 import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
+import { Notification } from "../models/Notification.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
 import { AppError } from "../utils/AppError.js";
 import {
@@ -142,6 +143,7 @@ export async function moveCard({ card, listId, position, expectedUpdatedAt }) {
 
 export async function deleteCard(cardId) {
   await Promise.all([
+    Notification.deleteMany({ cardId }),
     Comment.deleteMany({ cardId }),
     Card.findByIdAndDelete(cardId),
   ]);
