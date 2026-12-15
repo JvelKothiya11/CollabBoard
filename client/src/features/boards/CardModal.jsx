@@ -19,6 +19,7 @@ import {
 } from "../../api/boards.api";
 import { useToastStore } from "../../store/toastStore";
 import { calculatePosition } from "../../utils/positioning";
+import { CommentsPanel } from "./CommentsPanel";
 
 const LABEL_PRESETS = [
   { name: "Design", color: "design", cls: "bg-label-design-bg text-label-design" },
@@ -77,6 +78,8 @@ function CardModalInner({
   cards,
   members,
   role,
+  typingUsers = [],
+  onTyping,
   onClose,
 }) {
   const queryClient = useQueryClient();
@@ -300,9 +303,9 @@ function CardModalInner({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[var(--overlay)]"
     >
-      <div className="w-full max-w-[1040px] max-h-[90vh] rounded-modal border border-line bg-card shadow-lift overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_340px]">
+      <div className="w-full max-w-[1040px] max-h-[90vh] rounded-modal border border-line bg-card shadow-lift overflow-y-auto lg:overflow-hidden flex flex-col lg:grid lg:grid-cols-[1fr_340px]">
         {/* Left column: card fields */}
-        <div className="p-6 sm:p-7 overflow-y-auto space-y-6">
+        <div className="p-5 sm:p-7 lg:max-h-[90vh] lg:overflow-y-auto space-y-6">
           {/* Header row */}
           <div className="flex items-center justify-between gap-3">
             <div ref={listPopoverRef} className="relative">
@@ -850,16 +853,16 @@ function CardModalInner({
           </div>
         </div>
 
-        {/* Right column: Comments panel (live comments arrive in Milestone 4) */}
-        <aside className="border-t lg:border-t-0 lg:border-l border-line bg-rail/60 p-5 flex flex-col justify-between">
-          <div>
-            <h3 className="text-[13.5px] font-semibold text-ink">Comments</h3>
-            <p className="mt-3 text-[13px] text-muted leading-relaxed">
-              Card comments, @mentions, and live typing indicators will connect
-              here in Milestone 4.
-            </p>
-          </div>
-        </aside>
+        {/* Right column: Live comments & replies */}
+        <CommentsPanel
+          cardId={card.id}
+          boardId={boardId}
+          members={members}
+          canEdit={canEdit}
+          isOwner={isOwner}
+          typingUsers={typingUsers}
+          onTyping={onTyping}
+        />
       </div>
     </div>
   );
@@ -872,6 +875,8 @@ export function CardModal({
   cards,
   members,
   role,
+  typingUsers,
+  onTyping,
   onClose,
 }) {
   if (!card) return null;
@@ -885,6 +890,8 @@ export function CardModal({
       cards={cards}
       members={members}
       role={role}
+      typingUsers={typingUsers}
+      onTyping={onTyping}
       onClose={onClose}
     />
   );

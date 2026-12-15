@@ -30,6 +30,7 @@ import {
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useToastStore } from "../../store/toastStore";
 import { calculatePosition } from "../../utils/positioning";
+import { ActivityDrawer } from "./ActivityDrawer";
 import { BoardHeader } from "./BoardHeader";
 import { CardOverlay } from "./CardItem";
 import { CardModal } from "./CardModal";
@@ -48,6 +49,7 @@ export function BoardPage() {
   const [addingList, setAddingList] = useState(false);
   const [newListTitle, setNewListTitle] = useState("");
   const [activeCardId, setActiveCardId] = useState(null);
+  const [activityOpen, setActivityOpen] = useState(false);
   const dragSnapshotRef = useRef(null);
   const boardContainerRef = useRef(null);
 
@@ -110,9 +112,11 @@ export function BoardPage() {
     presenceUsers,
     cursors,
     editingByCard,
+    typingByCard,
     settledCardIds,
     isOffline,
     emitCursorMove,
+    emitTyping,
     retryConnection,
   } = useBoardSocket({
     boardId,
@@ -121,13 +125,20 @@ export function BoardPage() {
     onBoardArchived: handleRemoteBoardArchived,
   });
 
-  // Keyboard shortcut: press N to open quick add on the first list
+  // Keyboard shortcuts: N adds card to first list, Shift+A toggles Activity drawer
   useEffect(() => {
     function onKeyDown(e) {
-      if (!canEdit || lists.length === 0 || openCardId) return;
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "n" || e.key === "N") {
+      if (openCardId) return;
+
+      if (e.shiftKey && (e.key === "A" || e.key === "a")) {
+        e.preventDefault();
+        setActivityOpen((prev) => !prev);
+        return;
+      }
+
+      if (canEdit && lists.length > 0 && (e.key === "n" || e.key === "N")) {
         e.preventDefault();
         setQuickAddListId(lists[0].id);
       }
@@ -405,30 +416,33 @@ export function BoardPage() {
         presenceUsers={presenceUsers}
         membersById={membersById}
         isOffline={isOffline}
+        activityOpen={activityOpen}
+        onToggleActivity={() => setActivityOpen((prev) => !prev)}
         onUpdateBoard={(payload) => updateBoardMutation.mutate(payload)}
         onDeleteBoard={() => deleteBoardMutation.mutate()}
       />
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel}
-      >
-        <div
-          ref={boardContainerRef}
-          onMouseMove={(e) => {
-            const el = boardContainerRef.current;
-            if (!el) return;
-            const rect = el.getBoundingClientRect();
-            const x = Math.round(e.clientX - rect.left + el.scrollLeft);
-            const y = Math.round(e.clientY - rect.top + el.scrollTop);
-            emitCursorMove(x, y);
-          }}
-          className="overflow-x-auto pb-6 flex-1"
+      <div className="flex-1 flex items-start gap-4 min-h-0">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
         >
+          <div
+            ref={boardContainerRef}
+            onMouseMove={(e) => {
+              const el = boardContainerRef.current;
+              if (!el) return;
+              const rect = el.getBoundingClientRect();
+              const x = Math.round(e.clientX - rect.left + el.scrollLeft);
+              const y = Math.round(e.clientY - rect.top + el.scrollTop);
+              emitCursorMove(x, y);
+            }}
+            className="overflow-x-auto pb-6 flex-1 min-w-0"
+          >
           <div className="relative flex items-start gap-3 min-w-max min-h-full">
             <LiveCursors cursors={cursors} membersById={membersById} />
 
@@ -524,6 +538,21 @@ export function BoardPage() {
         </DragOverlay>
       </DndContext>
 
+        {activityOpen && (
+          <ActivityDrawer
+            boardId={boardId}
+            cards={cards}
+            onOpenCard={(cardId) =>
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                next.set("card", cardId);
+                return next;
+              })
+            }
+          />
+        )}
+      </div>
+
       <CardModal
         card={openCard}
         boardId={boardId}
@@ -531,6 +560,12 @@ export function BoardPage() {
         cards={cards}
         members={workspaceDetails?.members || []}
         role={boardData.role}
+        typingUsers={
+          openCardId && typingByCard[openCardId]
+            ? Object.values(typingByCard[openCardId])
+            : []
+        }
+        onTyping={emitTyping}
         onClose={closeCardModal}
       />
     </div>

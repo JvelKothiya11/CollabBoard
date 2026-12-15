@@ -68,3 +68,40 @@ export async function deleteCardRequest(cardId) {
   const res = await apiClient.delete(`/cards/${cardId}`);
   return res.data.data;
 }
+
+export async function listCardCommentsRequest(cardId) {
+  const res = await apiClient.get(`/cards/${cardId}/comments`);
+  return res.data.data.comments;
+}
+
+export async function createCommentRequest({ cardId, text, parentId = null }) {
+  const res = await apiClient.post(`/cards/${cardId}/comments`, {
+    text,
+    ...(parentId ? { parentId } : {}),
+  });
+  return res.data.data.comment;
+}
+
+export async function updateCommentRequest({ commentId, text }) {
+  const res = await apiClient.patch(`/comments/${commentId}`, { text });
+  return res.data.data.comment;
+}
+
+export async function deleteCommentRequest(commentId) {
+  const res = await apiClient.delete(`/comments/${commentId}`);
+  return res.data.data;
+}
+
+export async function listBoardActivityRequest({
+  boardId,
+  limit = 30,
+  before = null,
+}) {
+  const res = await apiClient.get(`/boards/${boardId}/activity`, {
+    params: {
+      limit,
+      ...(before ? { before } : {}),
+    },
+  });
+  return res.data.data;
+}
