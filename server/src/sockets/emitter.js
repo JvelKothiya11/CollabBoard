@@ -9,3 +9,10 @@ export function emitBoardEvent(req, boardId, event, payload) {
     senderSocketId: req.headers["x-socket-id"] || null,
   });
 }
+
+export function emitUserEvent(req, userId, event, payload) {
+  const io = req.app?.get("io");
+  if (!io || !userId) return;
+
+  io.to(`user:${userId}`).emit(event, payload);
+}

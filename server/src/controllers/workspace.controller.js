@@ -1,3 +1,4 @@
+import { createNotificationsForUsers } from "../services/notification.service.js";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -49,6 +50,17 @@ export async function invite(req, res) {
     workspaceId: req.workspace._id,
     email: req.body.email,
     role: req.body.role,
+  });
+
+  await createNotificationsForUsers(req, {
+    recipientIds: [member.id],
+    actorId: req.user.id,
+    workspaceId: req.workspace._id,
+    type: "invite",
+    meta: {
+      workspaceName: req.workspace.name,
+      role: member.role,
+    },
   });
 
   res.status(201).json({

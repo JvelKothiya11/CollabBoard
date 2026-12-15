@@ -5,6 +5,7 @@ import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
 import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
+import { Notification } from "../models/Notification.js";
 import { Workspace } from "../models/Workspace.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
 import { AppError } from "../utils/AppError.js";
@@ -148,6 +149,7 @@ export async function deleteWorkspace(workspaceId) {
     await List.deleteMany({ boardId: { $in: boardIds } });
     await Board.deleteMany({ workspaceId });
   }
+  await Notification.deleteMany({ workspaceId });
   await WorkspaceMember.deleteMany({ workspaceId });
   await Workspace.findByIdAndDelete(workspaceId);
 }

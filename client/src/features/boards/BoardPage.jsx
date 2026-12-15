@@ -100,6 +100,7 @@ export function BoardPage() {
   const cards = useMemo(() => boardData?.cards || [], [boardData?.cards]);
   const canEdit = (boardData?.role || activeWorkspace?.role) !== "viewer";
   const openCardId = searchParams.get("card");
+  const highlightCommentId = searchParams.get("comment");
   const openCard = useMemo(
     () => cards.find((c) => c.id === openCardId) || null,
     [cards, openCardId]
@@ -200,6 +201,7 @@ export function BoardPage() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("card");
+      next.delete("comment");
       return next;
     });
   }, [setSearchParams]);
@@ -691,6 +693,7 @@ export function BoardPage() {
             ? Object.values(typingByCard[openCardId])
             : []
         }
+        highlightCommentId={highlightCommentId}
         onTyping={emitTyping}
         onOpenLabels={() => setLabelsOpen(true)}
         onClose={closeCardModal}

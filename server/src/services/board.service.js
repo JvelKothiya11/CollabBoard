@@ -5,6 +5,7 @@ import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
 import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
+import { Notification } from "../models/Notification.js";
 import { AppError } from "../utils/AppError.js";
 import {
   POSITION_STEP,
@@ -132,6 +133,7 @@ export async function deleteBoard(boardId) {
   await Promise.all([
     Activity.deleteMany({ boardId }),
     Comment.deleteMany({ boardId }),
+    Notification.deleteMany({ boardId }),
     Card.deleteMany({ boardId }),
     List.deleteMany({ boardId }),
   ]);

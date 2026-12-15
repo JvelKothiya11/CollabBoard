@@ -67,6 +67,7 @@ function CommentRow({
   canEdit,
   isOwner,
   isReply = false,
+  isHighlighted = false,
   onReply,
   onSaveEdit,
   onDelete,
@@ -94,7 +95,12 @@ function CommentRow({
   }
 
   return (
-    <div className="group flex items-start gap-2.5">
+    <div
+      data-comment-id={comment.id}
+      className={`group flex items-start gap-2.5 rounded-card transition-colors duration-300 ${
+        isHighlighted ? "bg-acc-soft/65 ring-2 ring-acc p-1.5 -m-1.5" : ""
+      }`}
+    >
       <div
         className={`shrink-0 rounded-full flex items-center justify-center font-semibold ${
           isReply ? "w-6 h-6 text-[10.5px]" : "w-7 h-7 text-[11.5px]"
@@ -213,6 +219,7 @@ export function CommentsPanel({
   canEdit,
   isOwner,
   typingUsers = [],
+  highlightCommentId = null,
   onTyping,
 }) {
   const queryClient = useQueryClient();
@@ -224,9 +231,11 @@ export function CommentsPanel({
   const [expandedThreads, setExpandedThreads] = useState({});
   const [mentionState, setMentionState] = useState(null);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [activeHighlightId, setActiveHighlightId] = useState(null);
 
   const textareaRef = useRef(null);
   const typingStopTimerRef = useRef(null);
+  const listWrapRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -244,6 +253,29 @@ export function CommentsPanel({
   });
 
   const comments = useMemo(() => commentsQuery.data || [], [commentsQuery.data]);
+
+  useEffect(() => {
+    if (!highlightCommentId || comments.length === 0) return;
+    const exists = comments.some((c) => c.id === highlightCommentId);
+    if (!exists) return;
+
+    const startTimer = setTimeout(() => {
+      setActiveHighlightId(highlightCommentId);
+      const targetEl = listWrapRef.current?.querySelector(
+        `[data-comment-id="${highlightCommentId}"]`
+      );
+      targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+
+    const endTimer = setTimeout(() => {
+      setActiveHighlightId(null);
+    }, 2060);
+
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(endTimer);
+    };
+  }, [highlightCommentId, comments]);
 
   const { topLevel, repliesByParent } = useMemo(() => {
     const roots = [];
@@ -479,7 +511,7 @@ export function CommentsPanel({
         </span>
       </div>
 
-      <div className="lg:flex-1 lg:overflow-y-auto px-5 py-4 space-y-4">
+      <div ref={listWrapRef} className="lg:flex-1 lg:overflow-y-auto px-5 py-4 space-y-4">
         {commentsQuery.isLoading ? (
           <div className="space-y-3">
             <div className="h-10 rounded-ctl bg-col/70 animate-pulse" />
@@ -493,8 +525,12 @@ export function CommentsPanel({
         ) : (
           topLevel.map((comment) => {
             const replies = repliesByParent.get(comment.id) || [];
+            const hasHighlightedReply =
+              Boolean(highlightCommentId) &&
+              replies.some((r) => r.id === highlightCommentId);
             const isExpanded =
-              expandedThreads[comment.id] ?? replies.length <= 2;
+              expandedThreads[comment.id] ??
+              (replies.length <= 2 || hasHighlightedReply);
 
             return (
               <div key={comment.id}>
@@ -504,6 +540,7 @@ export function CommentsPanel({
                   currentUserId={currentUser?.id}
                   canEdit={canEdit}
                   isOwner={isOwner}
+                  isHighlighted={activeHighlightId === comment.id}
                   onReply={handleReplyClick}
                   onSaveEdit={(payload) => updateMutation.mutateAsync(payload)}
                   onDelete={(id) => deleteMutation.mutate(id)}
@@ -546,6 +583,7 @@ export function CommentsPanel({
                           canEdit={canEdit}
                           isOwner={isOwner}
                           isReply
+                          isHighlighted={activeHighlightId === reply.id}
                           onReply={handleReplyClick}
                           onSaveEdit={(payload) =>
                             updateMutation.mutateAsync(payload)

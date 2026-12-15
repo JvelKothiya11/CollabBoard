@@ -9,6 +9,7 @@ import boardRoutes from "./routes/board.routes.js";
 import cardRoutes from "./routes/card.routes.js";
 import commentRoutes from "./routes/comment.routes.js";
 import listRoutes from "./routes/list.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
@@ -44,6 +45,7 @@ app.use("/api/v1/boards", boardRoutes);
 app.use("/api/v1/cards", cardRoutes);
 app.use("/api/v1/comments", commentRoutes);
 app.use("/api/v1/lists", listRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/workspaces", workspaceRoutes);
 
 app.use(notFoundHandler);

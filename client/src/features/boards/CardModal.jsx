@@ -74,6 +74,7 @@ function CardModalInner({
   members,
   role,
   typingUsers = [],
+  highlightCommentId = null,
   onTyping,
   onOpenLabels,
   onClose,
@@ -995,6 +996,7 @@ function CardModalInner({
           canEdit={canEdit}
           isOwner={isOwner}
           typingUsers={typingUsers}
+          highlightCommentId={highlightCommentId}
           onTyping={onTyping}
         />
       </div>
@@ -1011,6 +1013,7 @@ export function CardModal({
   members,
   role,
   typingUsers,
+  highlightCommentId,
   onTyping,
   onOpenLabels,
   onClose,
@@ -1028,6 +1031,7 @@ export function CardModal({
       members={members}
       role={role}
       typingUsers={typingUsers}
+      highlightCommentId={highlightCommentId}
       onTyping={onTyping}
       onOpenLabels={onOpenLabels}
       onClose={onClose}

@@ -81,7 +81,9 @@ export function initSocketServer(httpServer, app) {
     next();
   });
 
-  io.on("connection", (socket) => {
+  io.on("connection", async (socket) => {
+    await socket.join(`user:${socket.data.user.id}`);
+
     socket.on("board:join", async ({ boardId } = {}, callback) => {
       try {
         if (!boardId || !/^[0-9a-fA-F]{24}$/.test(String(boardId))) {

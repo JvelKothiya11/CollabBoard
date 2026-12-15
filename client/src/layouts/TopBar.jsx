@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { Bell, Menu, Plus, Search } from "lucide-react";
+import { InboxPopover } from "../components/InboxPopover";
 
 function getModKeyLabel() {
   if (typeof navigator === "undefined") return "Ctrl";
@@ -12,8 +14,34 @@ export function TopBar({
   onOpenMobileNav,
   onOpenInvite,
   onOpenPalette,
+  inboxOpen = false,
+  onToggleInbox,
+  notifications = [],
+  unreadCount = 0,
+  inboxLoading = false,
 }) {
   const modKey = getModKeyLabel();
+  const inboxWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!inboxOpen) return;
+    function onMouseDown(e) {
+      if (inboxWrapRef.current && !inboxWrapRef.current.contains(e.target)) {
+        onToggleInbox?.(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        onToggleInbox?.(false);
+      }
+    }
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [inboxOpen, onToggleInbox]);
 
   return (
     <header className="h-[64px] shrink-0 border-b border-line bg-canvas px-4 sm:px-8 flex items-center justify-between gap-4">
@@ -51,14 +79,41 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
-        <button
-          type="button"
-          aria-label="Inbox"
-          title="Inbox (coming in Milestone 4)"
-          className="w-[36px] h-[36px] rounded-ctl flex items-center justify-center text-muted hover:text-ink hover:bg-col cursor-pointer"
-        >
-          <Bell size={18} strokeWidth={1.7} />
-        </button>
+        <div ref={inboxWrapRef} className="relative">
+          <button
+            type="button"
+            aria-label={
+              unreadCount > 0 ? `Inbox (${unreadCount} unread)` : "Inbox"
+            }
+            aria-expanded={inboxOpen}
+            onClick={() => onToggleInbox?.()}
+            title="Inbox"
+            className={`relative w-[36px] h-[36px] rounded-ctl flex items-center justify-center cursor-pointer transition-colors ${
+              inboxOpen
+                ? "bg-col text-ink"
+                : "text-muted hover:text-ink hover:bg-col"
+            }`}
+          >
+            <Bell size={18} strokeWidth={1.7} />
+            {unreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-dan ring-2 ring-canvas"
+              />
+            )}
+          </button>
+
+          {inboxOpen && (
+            <div className="absolute right-0 top-11 z-40">
+              <InboxPopover
+                notifications={notifications}
+                unreadCount={unreadCount}
+                isLoading={inboxLoading}
+                onClose={() => onToggleInbox?.(false)}
+              />
+            </div>
+          )}
+        </div>
 
         {canInvite && (
           <button
