@@ -1,5 +1,6 @@
 import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
+import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import { Workspace } from "../models/Workspace.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
@@ -109,6 +110,32 @@ export function requireCardRole(...allowedRoles) {
     );
 
     req.card = card;
+    req.board = board;
+    req.workspace = workspace;
+    req.workspaceMember = membership;
+    next();
+  };
+}
+
+export function requireCommentRole(...allowedRoles) {
+  return async (req, _res, next) => {
+    const comment = await Comment.findById(req.params.id);
+    if (!comment) {
+      return next(new AppError("Comment not found", 404));
+    }
+
+    const board = await Board.findById(comment.boardId);
+    if (!board) {
+      return next(new AppError("Board not found", 404));
+    }
+
+    const { workspace, membership } = await verifyWorkspaceMembership(
+      req.user.id,
+      board.workspaceId,
+      allowedRoles
+    );
+
+    req.comment = comment;
     req.board = board;
     req.workspace = workspace;
     req.workspaceMember = membership;

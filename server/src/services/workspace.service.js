@@ -1,7 +1,9 @@
 import { ROLES } from "../constants/roles.js";
 import { User } from "../models/User.js";
+import { Activity } from "../models/Activity.js";
 import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
+import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import { Workspace } from "../models/Workspace.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
@@ -140,6 +142,8 @@ export async function removeMember({ workspace, targetUserId }) {
 export async function deleteWorkspace(workspaceId) {
   const boardIds = await Board.find({ workspaceId }).distinct("_id");
   if (boardIds.length > 0) {
+    await Activity.deleteMany({ boardId: { $in: boardIds } });
+    await Comment.deleteMany({ boardId: { $in: boardIds } });
     await Card.deleteMany({ boardId: { $in: boardIds } });
     await List.deleteMany({ boardId: { $in: boardIds } });
     await Board.deleteMany({ workspaceId });

@@ -1,4 +1,8 @@
 import {
+  listBoardActivity,
+  logBoardActivity,
+} from "../services/activity.service.js";
+import {
   createBoard,
   createList,
   deleteBoard,
@@ -28,6 +32,12 @@ export async function createBoardHandler(req, res) {
     template: req.body.template,
   });
 
+  await logBoardActivity(req, {
+    boardId: board.id,
+    action: "board.created",
+    meta: { boardTitle: board.title },
+  });
+
   res.status(201).json({
     success: true,
     data: { board },
@@ -48,6 +58,12 @@ export async function getBoardHandler(req, res) {
 export async function updateBoardHandler(req, res) {
   const board = await updateBoard(req.board, req.body);
   emitBoardEvent(req, board.id, "board:updated", { board });
+
+  await logBoardActivity(req, {
+    boardId: board.id,
+    action: "board.updated",
+    meta: { boardTitle: board.title, archived: board.archived },
+  });
 
   res.status(200).json({
     success: true,
@@ -72,6 +88,11 @@ export async function createListHandler(req, res) {
     title: req.body.title,
   });
   emitBoardEvent(req, req.board._id, "list:created", { list });
+  await logBoardActivity(req, {
+    boardId: req.board._id,
+    action: "list.created",
+    meta: { listTitle: list.title },
+  });
 
   res.status(201).json({
     success: true,
@@ -83,10 +104,27 @@ export async function createListHandler(req, res) {
 export async function updateListHandler(req, res) {
   const list = await updateList(req.list, req.body);
   emitBoardEvent(req, req.board._id, "list:updated", { list });
+  await logBoardActivity(req, {
+    boardId: req.board._id,
+    action: "list.updated",
+    meta: { listTitle: list.title, archived: list.archived },
+  });
 
   res.status(200).json({
     success: true,
     data: { list },
+    error: null,
+  });
+}
+
+export async function listActivityHandler(req, res) {
+  const limit = req.query.limit ? Number(req.query.limit) : 30;
+  const before = req.query.before || null;
+  const data = await listBoardActivity(req.board._id, { limit, before });
+
+  res.status(200).json({
+    success: true,
+    data,
     error: null,
   });
 }

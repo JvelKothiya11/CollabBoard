@@ -63,3 +63,11 @@ export const updateListSchema = z.object({
       message: "At least one field must be provided",
     }),
 });
+
+export const listActivitySchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    before: objectIdSchema.optional(),
+  }),
+});

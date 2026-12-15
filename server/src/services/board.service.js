@@ -1,7 +1,9 @@
 import { BOARD_TEMPLATES } from "../constants/boards.js";
 import { formatCard } from "./card.service.js";
+import { Activity } from "../models/Activity.js";
 import { Board } from "../models/Board.js";
 import { Card } from "../models/Card.js";
+import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import {
   POSITION_STEP,
@@ -65,7 +67,7 @@ export async function createBoard({ workspaceId, title, color, template }) {
 }
 
 export async function getBoardWithLists(board, membership) {
-  const [lists, cards] = await Promise.all([
+  const [lists, cards, commentRows] = await Promise.all([
     List.find({ boardId: board._id, archived: false }).sort({
       position: 1,
       _id: 1,
@@ -74,13 +76,23 @@ export async function getBoardWithLists(board, membership) {
       position: 1,
       _id: 1,
     }),
+    Comment.aggregate([
+      { $match: { boardId: board._id } },
+      { $group: { _id: "$cardId", count: { $sum: 1 } } },
+    ]),
   ]);
+
+  const commentCounts = new Map(
+    commentRows.map((row) => [String(row._id), row.count])
+  );
 
   return {
     board: formatBoard(board),
     role: membership.role,
     lists: lists.map(formatList),
-    cards: cards.map(formatCard),
+    cards: cards.map((card) =>
+      formatCard(card, commentCounts.get(String(card._id)) ?? 0)
+    ),
   };
 }
 
@@ -94,6 +106,8 @@ export async function updateBoard(board, updates) {
 
 export async function deleteBoard(boardId) {
   await Promise.all([
+    Activity.deleteMany({ boardId }),
+    Comment.deleteMany({ boardId }),
     Card.deleteMany({ boardId }),
     List.deleteMany({ boardId }),
   ]);

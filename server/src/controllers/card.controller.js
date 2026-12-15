@@ -1,3 +1,5 @@
+import { List } from "../models/List.js";
+import { logBoardActivity } from "../services/activity.service.js";
 import {
   createCard,
   deleteCard,
@@ -13,6 +15,12 @@ export async function createCardHandler(req, res) {
     description: req.body.description,
   });
   emitBoardEvent(req, req.board._id, "card:created", { card });
+  await logBoardActivity(req, {
+    boardId: req.board._id,
+    cardId: card.id,
+    action: "card.created",
+    meta: { cardTitle: card.title, listTitle: req.list.title },
+  });
 
   res.status(201).json({
     success: true,
@@ -28,6 +36,19 @@ export async function updateCardHandler(req, res) {
     updates: req.body,
   });
   emitBoardEvent(req, req.board._id, "card:updated", { card });
+  const fields = Object.keys(req.body).filter(
+    (k) => k !== "expectedUpdatedAt"
+  );
+  await logBoardActivity(req, {
+    boardId: req.board._id,
+    cardId: card.id,
+    action: "card.updated",
+    meta: {
+      cardTitle: card.title,
+      archived: req.body.archived,
+      fields,
+    },
+  });
 
   res.status(200).json({
     success: true,
@@ -52,6 +73,25 @@ export async function moveCardHandler(req, res) {
     rebalanced: result.rebalanced,
   });  
 
+  const toListId = String(result.card.listId);
+  if (fromListId !== toListId) {
+    const lists = await List.find({
+      _id: { $in: [fromListId, toListId] },
+    }).select("title");
+    const titleById = new Map(lists.map((l) => [String(l._id), l.title]));
+
+    await logBoardActivity(req, {
+      boardId: req.board._id,
+      cardId: result.card.id,
+      action: "card.moved",
+      meta: {
+        cardTitle: result.card.title,
+        fromListTitle: titleById.get(fromListId) || "Unknown",
+        toListTitle: titleById.get(toListId) || "Unknown",
+      },
+    });
+  }
+
   res.status(200).json({
     success: true,
     data: result,
@@ -61,8 +101,15 @@ export async function moveCardHandler(req, res) {
 
 export async function deleteCardHandler(req, res) {
   const cardId = String(req.card._id);
+  const cardTitle = req.card.title;
   await deleteCard(req.card._id);
   emitBoardEvent(req, req.board._id, "card:deleted", { cardId });
+  await logBoardActivity(req, {
+    boardId: req.board._id,
+    cardId,
+    action: "card.deleted",
+    meta: { cardTitle },
+  });
 
   res.status(200).json({
     success: true,
