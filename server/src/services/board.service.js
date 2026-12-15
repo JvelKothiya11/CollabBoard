@@ -6,6 +6,7 @@ import { Card } from "../models/Card.js";
 import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import { Notification } from "../models/Notification.js";
+import { User } from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
 import {
   POSITION_STEP,
@@ -56,11 +57,148 @@ function formatList(list) {
   };
 }
 
+const DONE_LIST_PATTERN = /^(done|verified|published|completed?)$/i;
+
 export async function listWorkspaceBoards(workspaceId, { archived = false } = {}) {
   const boards = await Board.find({ workspaceId, archived }).sort({
     createdAt: -1,
   });
-  return boards.map(formatBoard);
+
+  if (archived || boards.length === 0) {
+    return boards.map(formatBoard);
+  }
+
+  const boardIds = boards.map((b) => b._id);
+
+  const [lists, cardCountRows, latestActivities] = await Promise.all([
+    List.find({ boardId: { $in: boardIds }, archived: false })
+      .sort({ position: 1, _id: 1 })
+      .select("boardId title"),
+    Card.aggregate([
+      { $match: { boardId: { $in: boardIds }, archived: false } },
+      { $group: { _id: "$listId", count: { $sum: 1 } } },
+    ]),
+    Activity.aggregate([
+      { $match: { boardId: { $in: boardIds } } },
+      { $sort: { _id: -1 } },
+      {
+        $group: {
+          _id: "$boardId",
+          action: { $first: "$action" },
+          actorId: { $first: "$actorId" },
+          createdAt: { $first: "$createdAt" },
+        },
+      },
+    ]),
+  ]);
+
+  const cardCountByList = new Map(
+    cardCountRows.map((row) => [String(row._id), row.count])
+  );
+
+  const actorIds = [
+    ...new Set(
+      latestActivities.map((a) => String(a.actorId)).filter(Boolean)
+    ),
+  ];
+  const actors =
+    actorIds.length > 0
+      ? await User.find({ _id: { $in: actorIds } }).select("name")
+      : [];
+  const actorNameById = new Map(actors.map((u) => [String(u._id), u.name]));
+
+  const latestByBoard = new Map(
+    latestActivities.map((a) => [
+      String(a._id),
+      {
+        action: a.action,
+        actorName: actorNameById.get(String(a.actorId)) || "Someone",
+        createdAt: a.createdAt,
+      },
+    ])
+  );
+
+  const listsByBoard = new Map();
+  for (const list of lists) {
+    const key = String(list.boardId);
+    if (!listsByBoard.has(key)) listsByBoard.set(key, []);
+    listsByBoard.get(key).push(list);
+  }
+
+  return boards.map((board) => {
+    const boardLists = listsByBoard.get(String(board._id)) || [];
+    let cardCount = 0;
+    let doneCount = 0;
+
+    const segments = boardLists.map((list) => {
+      const count = cardCountByList.get(String(list._id)) || 0;
+      const isDone = DONE_LIST_PATTERN.test(list.title.trim());
+      cardCount += count;
+      if (isDone) doneCount += count;
+      return {
+        id: list._id,
+        title: list.title,
+        count,
+        isDone,
+      };
+    });
+
+    return {
+      ...formatBoard(board),
+      cardCount,
+      doneCount,
+      segments,
+      lastActivity: latestByBoard.get(String(board._id)) || null,
+    };
+  });
+}
+
+export async function listWorkspaceUpNext({ workspaceId, userId, limit = 15 }) {
+  const boards = await Board.find({ workspaceId, archived: false }).select(
+    "title"
+  );
+  if (boards.length === 0) return [];
+
+  const boardTitleById = new Map(boards.map((b) => [String(b._id), b.title]));
+  const lists = await List.find({
+    boardId: { $in: boards.map((b) => b._id) },
+    archived: false,
+  }).select("boardId title");
+
+  const activeLists = lists.filter(
+    (l) => !DONE_LIST_PATTERN.test(l.title.trim())
+  );
+  if (activeLists.length === 0) return [];
+
+  const listTitleById = new Map(
+    activeLists.map((l) => [String(l._id), l.title])
+  );
+
+  const cards = await Card.find({
+    listId: { $in: activeLists.map((l) => l._id) },
+    archived: false,
+    assignees: userId,
+  }).select("boardId listId title dueDate labels updatedAt");
+
+  cards.sort((a, b) => {
+    if (a.dueDate && b.dueDate) {
+      return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    }
+    if (a.dueDate) return -1;
+    if (b.dueDate) return 1;
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+
+  return cards.slice(0, limit).map((c) => ({
+    id: c._id,
+    boardId: c.boardId,
+    boardTitle: boardTitleById.get(String(c.boardId)) || "",
+    listId: c.listId,
+    listTitle: listTitleById.get(String(c.listId)) || "",
+    title: c.title,
+    dueDate: c.dueDate,
+    labels: c.labels || [],
+  }));
 }
 
 export async function createBoard({ workspaceId, title, color, template }) {

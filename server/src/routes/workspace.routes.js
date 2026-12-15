@@ -2,6 +2,7 @@ import { Router } from "express";
 import { ROLES } from "../constants/roles.js";
 import {
   createBoardHandler,
+  getUpNextHandler,
   listBoards,
   searchWorkspaceHandler,
 } from "../controllers/board.controller.js";
@@ -83,6 +84,12 @@ router.get(
   validate(searchCardsSchema),
   requireWorkspaceRole(),
   searchWorkspaceHandler
+);
+router.get(
+  "/:id/up-next",
+  validate(workspaceIdParamSchema),
+  requireWorkspaceRole(),
+  getUpNextHandler
 );
 
 export default router;
