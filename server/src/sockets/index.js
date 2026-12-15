@@ -155,6 +155,22 @@ export function initSocketServer(httpServer, app) {
       });
     });
 
+    function handleTyping(eventName, { boardId, cardId } = {}) {
+      if (!boardId || !cardId) return;
+      const roomName = `board:${boardId}`;
+      if (!socket.rooms.has(roomName)) return;
+
+      socket.to(roomName).emit(eventName, {
+        boardId: String(boardId),
+        cardId: String(cardId),
+        userId: String(socket.data.user.id),
+        name: socket.data.user.name,
+      });
+    }
+
+    socket.on("typing:start", (payload) => handleTyping("typing:start", payload));
+    socket.on("typing:stop", (payload) => handleTyping("typing:stop", payload));
+
     socket.on("disconnecting", () => {
       for (const roomName of socket.rooms) {
         if (roomName.startsWith("board:")) {

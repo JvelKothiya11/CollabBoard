@@ -1,4 +1,5 @@
 import { Card } from "../models/Card.js";
+import { Comment } from "../models/Comment.js";
 import { List } from "../models/List.js";
 import { WorkspaceMember } from "../models/WorkspaceMember.js";
 import { AppError } from "../utils/AppError.js";
@@ -8,7 +9,7 @@ import {
   rebalanceOrderedDocs,
 } from "../utils/positioning.js";
 
-export function formatCard(card) {
+export function formatCard(card, commentCount = 0) {
   return {
     id: card._id,
     boardId: card.boardId,
@@ -24,6 +25,7 @@ export function formatCard(card) {
       text: item.text,
       done: item.done,
     })),
+    commentCount,
     archived: card.archived,
     createdAt: card.createdAt,
     updatedAt: card.updatedAt,
@@ -98,7 +100,8 @@ export async function updateCard({ card, workspaceId, updates }) {
   if (updates.archived !== undefined) card.archived = updates.archived;
 
   await card.save();
-  return formatCard(card);
+  const commentCount = await Comment.countDocuments({ cardId: card._id });
+  return formatCard(card, commentCount);
 }
 
 export async function moveCard({ card, listId, position, expectedUpdatedAt }) {
@@ -123,6 +126,7 @@ export async function moveCard({ card, listId, position, expectedUpdatedAt }) {
     .select("position");
 
   let rebalanced = false;
+  const commentCount = await Comment.countDocuments({ cardId: card._id });
   if (needsRebalance(listCards.map((c) => c.position))) {
     rebalanced = true;
     await rebalanceOrderedDocs(Card, {
@@ -130,12 +134,15 @@ export async function moveCard({ card, listId, position, expectedUpdatedAt }) {
       archived: false,
     });
     const refreshed = await Card.findById(card._id);
-    return { card: formatCard(refreshed), rebalanced };
+    return { card: formatCard(refreshed, commentCount), rebalanced };
   }
 
-  return { card: formatCard(card), rebalanced };
+  return { card: formatCard(card, commentCount), rebalanced };
 }
 
 export async function deleteCard(cardId) {
-  await Card.findByIdAndDelete(cardId);
+  await Promise.all([
+    Comment.deleteMany({ cardId }),
+    Card.findByIdAndDelete(cardId),
+  ]);
 }

@@ -5,6 +5,10 @@ import {
   moveCardHandler,
   updateCardHandler,
 } from "../controllers/card.controller.js";
+import {
+  createCommentHandler,
+  listCommentsHandler,
+} from "../controllers/comment.controller.js";
 import { authenticate } from "../middleware/auth.js";
 import { requireCardRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
@@ -13,6 +17,7 @@ import {
   moveCardSchema,
   updateCardSchema,
 } from "../validations/card.validation.js";
+import { createCommentSchema } from "../validations/comment.validation.js";
 
 const router = Router();
 
@@ -35,6 +40,18 @@ router.delete(
   validate(cardIdParamSchema),
   requireCardRole(ROLES.OWNER),
   deleteCardHandler
+);
+router.get(
+  "/:id/comments",
+  validate(cardIdParamSchema),
+  requireCardRole(),
+  listCommentsHandler
+);
+router.post(
+  "/:id/comments",
+  validate(createCommentSchema),
+  requireCardRole(ROLES.OWNER, ROLES.EDITOR),
+  createCommentHandler
 );
 
 export default router;
