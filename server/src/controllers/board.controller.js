@@ -10,6 +10,7 @@ import {
   deleteBoardLabel,
   getBoardWithLists,
   listWorkspaceBoards,
+  listWorkspaceUpNext,
   searchCards,
   updateBoard,
   updateBoardLabel,
@@ -199,6 +200,19 @@ export async function searchWorkspaceHandler(req, res) {
     workspaceId: req.workspace._id,
     query: req.query.q || "",
     limit,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { cards },
+    error: null,
+  });
+}
+
+export async function getUpNextHandler(req, res) {
+  const cards = await listWorkspaceUpNext({
+    workspaceId: req.workspace._id,
+    userId: req.user.id,
   });
 
   res.status(200).json({

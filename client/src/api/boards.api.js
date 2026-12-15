@@ -134,3 +134,8 @@ export async function searchWorkspaceCardsRequest({ workspaceId, q, limit = 20 }
   });
   return res.data.data.cards;
 }
+
+export async function getWorkspaceUpNextRequest(workspaceId) {
+  const res = await apiClient.get(`/workspaces/${workspaceId}/up-next`);
+  return res.data.data.cards;
+}
