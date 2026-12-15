@@ -16,6 +16,7 @@ import {
   updateRole,
 } from "../controllers/workspace.controller.js";
 import { authenticate } from "../middleware/auth.js";
+import { inviteLimiter, searchLimiter } from "../middleware/rateLimiters.js";
 import { requireWorkspaceRole } from "../middleware/rbac.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -51,6 +52,7 @@ router.delete(
 );
 router.post(
   "/:id/invite",
+  inviteLimiter,
   validate(inviteMemberSchema),
   requireWorkspaceRole(ROLES.OWNER),
   invite
@@ -81,6 +83,7 @@ router.post(
 );
 router.get(
   "/:id/search",
+  searchLimiter,
   validate(searchCardsSchema),
   requireWorkspaceRole(),
   searchWorkspaceHandler

@@ -16,7 +16,7 @@ import {
   updateBoardLabel,
   updateList,
 } from "../services/board.service.js";
-import { emitBoardEvent } from "../sockets/emitter.js";
+import { clearBoardRoom, emitBoardEvent } from "../sockets/emitter.js";
 
 export async function listBoards(req, res) {
   const archived = req.query.archived === "true";
@@ -79,6 +79,7 @@ export async function updateBoardHandler(req, res) {
 
 export async function deleteBoardHandler(req, res) {
   await deleteBoard(req.board._id);
+  await clearBoardRoom(req, req.board._id);
 
   res.status(200).json({
     success: true,

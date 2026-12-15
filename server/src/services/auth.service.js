@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { User } from "../models/User.js";
 import { RefreshToken } from "../models/RefreshToken.js";
@@ -9,6 +10,12 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from "../utils/tokens.js";
+
+// Precomputed cost-12 hash so invalid-email logins spend the same CPU time as valid ones
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  crypto.randomBytes(16).toString("hex"),
+  12
+);
 
 export function sanitizeUser(user) {
   return {
@@ -53,6 +60,7 @@ export async function registerUser({ name, email, password }) {
 export async function loginUser({ email, password }) {
   const user = await User.findOne({ email }).select("+passwordHash");
   if (!user) {
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
     throw new AppError("Invalid email or password", 401);
   }
 
