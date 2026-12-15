@@ -49,6 +49,15 @@ const cardSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    reminderOffsetMinutes: {
+      type: Number,
+      enum: [60, 1440],
+      default: null,
+    },
+    reminderSentAt: {
+      type: Date,
+      default: null,
+    },
     labels: {
       type: [labelSubSchema],
       default: [],
@@ -73,5 +82,6 @@ const cardSchema = new mongoose.Schema(
 
 cardSchema.index({ listId: 1, archived: 1, position: 1 });
 cardSchema.index({ boardId: 1, archived: 1 });
+cardSchema.index({ archived: 1, reminderSentAt: 1, dueDate: 1 });
 
 export const Card = mongoose.model("Card", cardSchema);

@@ -19,6 +19,8 @@ export function formatCard(card, commentCount = 0) {
     description: card.description,
     position: card.position,
     dueDate: card.dueDate,
+    reminderOffsetMinutes: card.reminderOffsetMinutes ?? null,
+    reminderSentAt: card.reminderSentAt ?? null,
     labels: card.labels,
     assignees: card.assignees,
     checklist: card.checklist.map((item) => ({
@@ -95,6 +97,17 @@ export async function updateCard({ card, workspaceId, updates }) {
   if (updates.description !== undefined) card.description = updates.description;
   if (updates.dueDate !== undefined) {
     card.dueDate = updates.dueDate ? new Date(updates.dueDate) : null;
+    card.reminderSentAt = null;
+    if (!card.dueDate) {
+      card.reminderOffsetMinutes = null;
+    }
+  }
+  if (updates.reminderOffsetMinutes !== undefined) {
+    if (updates.reminderOffsetMinutes && !card.dueDate) {
+      throw new AppError("Set a due date before enabling a reminder", 400);
+    }
+    card.reminderOffsetMinutes = updates.reminderOffsetMinutes;
+    card.reminderSentAt = null;
   }
   if (updates.labels !== undefined) card.labels = updates.labels;
   if (updates.checklist !== undefined) card.checklist = updates.checklist;
