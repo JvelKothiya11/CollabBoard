@@ -39,6 +39,8 @@ function getDueStyle(dueDate) {
 function CardSurface({
   card,
   membersById,
+  editingBy,
+  isSettled = false,
   isOverlay = false,
   onOpen,
   attributes,
@@ -69,10 +71,12 @@ function CardSurface({
           onOpen(card);
         }
       }}
-      className={`rounded-card bg-card p-3 border text-left select-none transition-shadow ${
+      className={`rounded-card bg-card p-3 border text-left select-none transition-all duration-300 ${
         isOverlay
           ? "border-acc shadow-lift -rotate-[2.2deg] cursor-grabbing"
-          : "border-[var(--cl)] shadow-rest hover:border-line cursor-pointer touch-none"
+          : isSettled
+            ? "border-acc ring-[3px] ring-acc/35 shadow-rest cursor-pointer touch-none"
+            : "border-[var(--cl)] shadow-rest hover:border-line cursor-pointer touch-none"
       }`}
     >
       {card.labels?.length > 0 && (
@@ -93,6 +97,13 @@ function CardSurface({
       <p className="text-[13.5px] font-medium text-ink leading-[1.35] break-words">
         {card.title}
       </p>
+
+      {editingBy && (
+        <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-acc">
+          <span className="w-1.5 h-1.5 rounded-full bg-acc" />
+          {editingBy.name.split(/\s+/)[0]} is editing
+        </p>
+      )}
 
       {hasMeta && (
         <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -137,7 +148,14 @@ function CardSurface({
   );
 }
 
-export function CardItem({ card, membersById, canEdit, onOpen }) {
+export function CardItem({
+  card,
+  membersById,
+  editingBy,
+  isSettled = false,
+  canEdit,
+  onOpen,
+}) {
   const {
     attributes,
     listeners,
@@ -171,6 +189,8 @@ export function CardItem({ card, membersById, canEdit, onOpen }) {
       <CardSurface
         card={card}
         membersById={membersById}
+        editingBy={editingBy}
+        isSettled={isSettled}
         onOpen={onOpen}
         attributes={canEdit ? attributes : {}}
         listeners={canEdit ? listeners : {}}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  Calendar,
   Check,
   ChevronDown,
   Clock,
@@ -38,6 +39,17 @@ const AVATAR_TONES = [
   "bg-label-research-bg text-label-research",
   "bg-label-infra-bg text-label-infra",
 ];
+
+function formatModalDueDate(dueDate) {
+  if (!dueDate) return "";
+  const due = new Date(dueDate);
+  const sameYear = due.getUTCFullYear() === new Date().getUTCFullYear();
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(due);
+}
 
 function getDueBadge(dueDate) {
   if (!dueDate) return null;
@@ -81,6 +93,8 @@ function CardModalInner({
 
   const [openPopover, setOpenPopover] = useState(null);
   const [newCheckText, setNewCheckText] = useState("");
+
+  const dateInputRef = useRef(null);
 
   const listPopoverRef = useRef(null);
   const actionsPopoverRef = useRef(null);
@@ -579,25 +593,80 @@ function CardModalInner({
               </span>
               <div className="flex items-center gap-2 flex-wrap">
                 {canEdit ? (
-                  <input
-                    type="date"
-                    value={dateInputValue}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      saveFields(
-                        {
-                          dueDate: val
-                            ? new Date(`${val}T12:00:00.000Z`).toISOString()
-                            : null,
-                        },
-                        { bypassConflict: true }
-                      );
-                    }}
-                    className="h-[28px] rounded-ctl border border-line bg-canvas px-2 font-mono text-[12px] text-ink focus:border-acc focus:outline-none"
-                  />
+                  <>
+                    <div className="relative inline-flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = dateInputRef.current;
+                          if (!el) return;
+                          try {
+                            if (typeof el.showPicker === "function") {
+                              el.showPicker();
+                            } else {
+                              el.focus();
+                              el.click();
+                            }
+                          } catch {
+                            el.focus();
+                            el.click();
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-ctl border border-line bg-canvas text-[13px] hover:bg-col cursor-pointer"
+                      >
+                        <Calendar size={13} className="text-muted shrink-0" />
+                        <span
+                          className={
+                            card.dueDate ? "font-medium text-ink" : "text-muted"
+                          }
+                        >
+                          {card.dueDate
+                            ? formatModalDueDate(card.dueDate)
+                            : "Set due date"}
+                        </span>
+                      </button>
+                      <input
+                        ref={dateInputRef}
+                        type="date"
+                        tabIndex={-1}
+                        aria-label="Due date"
+                        value={dateInputValue}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          saveFields(
+                            {
+                              dueDate: val
+                                ? new Date(`${val}T12:00:00.000Z`).toISOString()
+                                : null,
+                            },
+                            { bypassConflict: true }
+                          );
+                        }}
+                        className="absolute left-0 top-full w-0 h-0 opacity-0 pointer-events-none"
+                      />
+                    </div>
+                    {card.dueDate && (
+                      <button
+                        type="button"
+                        aria-label="Clear due date"
+                        onClick={() =>
+                          saveFields(
+                            { dueDate: null },
+                            { bypassConflict: true }
+                          )
+                        }
+                        className="p-1 rounded-chip text-muted hover:text-ink hover:bg-col cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </>
                 ) : (
-                  <span className="font-mono text-[12.5px] text-ink">
-                    {dateInputValue || "No due date"}
+                  <span className="inline-flex items-center gap-1.5 text-[13px] text-ink">
+                    <Calendar size={13} className="text-muted shrink-0" />
+                    {card.dueDate
+                      ? formatModalDueDate(card.dueDate)
+                      : "No due date"}
                   </span>
                 )}
                 {dueBadge && (

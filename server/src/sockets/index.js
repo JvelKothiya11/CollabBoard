@@ -1,0 +1,168 @@
+import { Server } from "socket.io";
+import { env } from "../config/env.js";
+import { verifyWorkspaceMembership } from "../middleware/rbac.js";
+import { Board } from "../models/Board.js";
+import { User } from "../models/User.js";
+import { sanitizeUser } from "../services/auth.service.js";
+import { verifyAccessToken } from "../utils/tokens.js";
+
+export function initSocketServer(httpServer, app) {
+  const io = new Server(httpServer, {
+    cors: {
+      origin: env.clientUrl,
+      credentials: true,
+    },
+  });
+
+  if (app) {
+    app.set("io", io);
+  }
+
+  // roomName -> Map<socketId, { id, name, avatarUrl, role }>
+  const roomPresence = new Map();
+
+  function getRoomUsers(roomName) {
+    const socketsMap = roomPresence.get(roomName);
+    if (!socketsMap) return [];
+    const byUserId = new Map();
+    for (const member of socketsMap.values()) {
+      if (!byUserId.has(member.id)) {
+        byUserId.set(member.id, member);
+      }
+    }
+    return [...byUserId.values()];
+  }
+
+  function broadcastPresence(roomName, boardId) {
+    io.to(roomName).emit("presence:update", {
+      boardId: String(boardId),
+      users: getRoomUsers(roomName),
+    });
+  }
+
+  function removeSocketFromRoom(socket, roomName) {
+    const socketsMap = roomPresence.get(roomName);
+    if (!socketsMap) return;
+    socketsMap.delete(socket.id);
+    if (socketsMap.size === 0) {
+      roomPresence.delete(roomName);
+    }
+    const boardId = roomName.replace(/^board:/, "");
+    broadcastPresence(roomName, boardId);
+  }
+
+  // Authenticate handshake via JWT
+  io.use(async (socket, next) => {
+    const rawAuth = socket.handshake.auth?.token;
+    const rawHeader = socket.handshake.headers?.authorization;
+    const token =
+      rawAuth ||
+      (rawHeader?.startsWith("Bearer ") ? rawHeader.slice(7).trim() : null);
+
+    if (!token) {
+      return next(new Error("UNAUTHORIZED"));
+    }
+
+    let payload;
+    try {
+      payload = verifyAccessToken(token);
+    } catch (err) {
+      const code =
+        err?.name === "TokenExpiredError" ? "TOKEN_EXPIRED" : "UNAUTHORIZED";
+      return next(new Error(code));
+    }
+
+    const user = await User.findById(payload.sub);
+    if (!user) {
+      return next(new Error("UNAUTHORIZED"));
+    }
+
+    socket.data.user = sanitizeUser(user);
+    next();
+  });
+
+  io.on("connection", (socket) => {
+    socket.on("board:join", async ({ boardId } = {}, callback) => {
+      try {
+        if (!boardId || !/^[0-9a-fA-F]{24}$/.test(String(boardId))) {
+          callback?.({ ok: false, error: "Invalid board ID" });
+          return;
+        }
+
+        const board = await Board.findById(boardId);
+        if (!board) {
+          callback?.({ ok: false, error: "Board not found" });
+          return;
+        }
+
+        const { membership } = await verifyWorkspaceMembership(
+          socket.data.user.id,
+          board.workspaceId
+        );
+
+        const roomName = `board:${board._id}`;
+        await socket.join(roomName);
+
+        if (!roomPresence.has(roomName)) {
+          roomPresence.set(roomName, new Map());
+        }
+        roomPresence.get(roomName).set(socket.id, {
+          id: String(socket.data.user.id),
+          name: socket.data.user.name,
+          avatarUrl: socket.data.user.avatarUrl,
+          role: membership.role,
+        });
+
+        broadcastPresence(roomName, board._id);
+        callback?.({ ok: true, users: getRoomUsers(roomName) });
+      } catch (err) {
+        callback?.({ ok: false, error: err.message || "Access denied" });
+      }
+    });
+
+    socket.on("board:leave", async ({ boardId } = {}) => {
+      if (!boardId) return;
+      const roomName = `board:${boardId}`;
+      await socket.leave(roomName);
+      removeSocketFromRoom(socket, roomName);
+    });
+
+    socket.on("cursor:move", ({ boardId, x, y } = {}) => {
+      if (!boardId || typeof x !== "number" || typeof y !== "number") return;
+      const roomName = `board:${boardId}`;
+      if (!socket.rooms.has(roomName)) return;
+
+      socket.to(roomName).emit("cursor:update", {
+        boardId: String(boardId),
+        userId: String(socket.data.user.id),
+        name: socket.data.user.name,
+        x,
+        y,
+      });
+    });
+
+    socket.on("card:editing", ({ boardId, cardId, isEditing } = {}) => {
+      if (!boardId || !cardId) return;
+      const roomName = `board:${boardId}`;
+      if (!socket.rooms.has(roomName)) return;
+
+      socket.to(roomName).emit("card:editing", {
+        boardId: String(boardId),
+        cardId: String(cardId),
+        userId: String(socket.data.user.id),
+        name: socket.data.user.name,
+        isEditing: Boolean(isEditing),
+      });
+    });
+
+    socket.on("disconnecting", () => {
+      for (const roomName of socket.rooms) {
+        if (roomName.startsWith("board:")) {
+          removeSocketFromRoom(socket, roomName);
+        }
+      }
+    });
+  });
+
+  return io;
+}

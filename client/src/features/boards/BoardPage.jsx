@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useNavigate,
   useOutletContext,
@@ -16,7 +16,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Plus } from "lucide-react";
+import { Plus, WifiOff } from "lucide-react";
 import { getApiErrorMessage } from "../../api/auth.api";
 import {
   createCardRequest,
@@ -27,12 +27,14 @@ import {
   updateBoardRequest,
   updateListRequest,
 } from "../../api/boards.api";
+import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useToastStore } from "../../store/toastStore";
 import { calculatePosition } from "../../utils/positioning";
 import { BoardHeader } from "./BoardHeader";
 import { CardOverlay } from "./CardItem";
 import { CardModal } from "./CardModal";
 import { ListColumn } from "./ListColumn";
+import { LiveCursors } from "./LiveCursors";
 
 export function BoardPage() {
   const { boardId } = useParams();
@@ -47,6 +49,7 @@ export function BoardPage() {
   const [newListTitle, setNewListTitle] = useState("");
   const [activeCardId, setActiveCardId] = useState(null);
   const dragSnapshotRef = useRef(null);
+  const boardContainerRef = useRef(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -83,6 +86,40 @@ export function BoardPage() {
     () => cards.find((c) => c.id === openCardId) || null,
     [cards, openCardId]
   );
+
+  const closeCardModal = useCallback(() => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("card");
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const handleRemoteBoardArchived = useCallback(
+    (archivedBoard) => {
+      queryClient.invalidateQueries({
+        queryKey: ["boards", activeWorkspace?.id],
+      });
+      addToast({ message: `"${archivedBoard.title}" was archived` });
+      navigate("/");
+    },
+    [queryClient, activeWorkspace?.id, addToast, navigate]
+  );
+
+  const {
+    presenceUsers,
+    cursors,
+    editingByCard,
+    settledCardIds,
+    isOffline,
+    emitCursorMove,
+    retryConnection,
+  } = useBoardSocket({
+    boardId,
+    openCardId,
+    onCardDeleted: closeCardModal,
+    onBoardArchived: handleRemoteBoardArchived,
+  });
 
   // Keyboard shortcut: press N to open quick add on the first list
   useEffect(() => {
@@ -340,12 +377,34 @@ export function BoardPage() {
 
   return (
     <div className="flex flex-col h-full">
+      {isOffline && (
+        <div
+          role="alert"
+          className="mb-3 rounded-card border border-soon/40 bg-soon-bg px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] text-soon"
+        >
+          <span className="flex items-center gap-2">
+            <WifiOff size={15} />
+            You are offline. Live updates will resume when you reconnect.
+          </span>
+          <button
+            type="button"
+            onClick={retryConnection}
+            className="h-[28px] px-2.5 rounded-ctl border border-soon bg-card text-[12.5px] font-medium cursor-pointer"
+          >
+            Retry now
+          </button>
+        </div>
+      )}
+
       <BoardHeader
         board={boardData.board}
         cardCount={cards.length}
         listCount={lists.length}
         role={boardData.role}
         ownerName={ownerName}
+        presenceUsers={presenceUsers}
+        membersById={membersById}
+        isOffline={isOffline}
         onUpdateBoard={(payload) => updateBoardMutation.mutate(payload)}
         onDeleteBoard={() => deleteBoardMutation.mutate()}
       />
@@ -358,13 +417,29 @@ export function BoardPage() {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="flex items-start gap-3 overflow-x-auto pb-6 flex-1">
+        <div
+          ref={boardContainerRef}
+          onMouseMove={(e) => {
+            const el = boardContainerRef.current;
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const x = Math.round(e.clientX - rect.left + el.scrollLeft);
+            const y = Math.round(e.clientY - rect.top + el.scrollTop);
+            emitCursorMove(x, y);
+          }}
+          className="overflow-x-auto pb-6 flex-1"
+        >
+          <div className="relative flex items-start gap-3 min-w-max min-h-full">
+            <LiveCursors cursors={cursors} membersById={membersById} />
+
           {lists.map((list) => (
             <ListColumn
               key={list.id}
               list={list}
               cards={cardsByList.get(list.id) || []}
               membersById={membersById}
+              editingByCard={editingByCard}
+              settledCardIds={settledCardIds}
               canEdit={canEdit}
               isQuickAddOpen={quickAddListId === list.id}
               onOpenQuickAdd={() => setQuickAddListId(list.id)}
@@ -441,6 +516,7 @@ export function BoardPage() {
               )}
             </div>
           )}
+          </div>
         </div>
 
         <DragOverlay>
@@ -455,13 +531,7 @@ export function BoardPage() {
         cards={cards}
         members={workspaceDetails?.members || []}
         role={boardData.role}
-        onClose={() =>
-          setSearchParams((prev) => {
-            const next = new URLSearchParams(prev);
-            next.delete("card");
-            return next;
-          })
-        }
+        onClose={closeCardModal}
       />
     </div>
   );

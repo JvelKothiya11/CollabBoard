@@ -9,6 +9,8 @@ export function ListColumn({
   list,
   cards,
   membersById,
+  editingByCard = {},
+  settledCardIds = {},
   canEdit,
   isQuickAddOpen,
   onOpenQuickAdd,
@@ -188,6 +190,8 @@ export function ListColumn({
               key={card.id}
               card={card}
               membersById={membersById}
+              editingBy={editingByCard[card.id]}
+              isSettled={Boolean(settledCardIds[card.id])}
               canEdit={canEdit}
               onOpen={onOpenCard}
             />

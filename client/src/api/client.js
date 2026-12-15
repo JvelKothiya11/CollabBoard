@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "../store/authStore";
+import { getSocketId } from "./socketRegistry";
 
 const BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
@@ -30,6 +31,10 @@ apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const socketId = getSocketId();
+  if (socketId) {
+    config.headers["x-socket-id"] = socketId;
   }
   return config;
 });
