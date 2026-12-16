@@ -3,3 +3,7 @@ dist
 npm-debug.log*
 .env
 .env.*
+.git
+.gitignore
+Dockerfile*
+src/**/__tests__
