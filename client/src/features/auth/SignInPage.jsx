@@ -15,10 +15,10 @@ export function SignInPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [forgotNotice, setForgotNotice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const redirectTo = location.state?.from?.pathname || "/";
+  const resetSuccess = Boolean(location.state?.resetSuccess);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -41,6 +41,15 @@ export function SignInPage() {
       title="Welcome back"
       subtitle="Sign in to see what changed while you were away."
     >
+      {resetSuccess && !error && (
+        <div
+          role="status"
+          className="mb-4 rounded-ctl border border-acc/30 bg-acc-soft text-ink px-3.5 py-2.5 text-[13px]"
+        >
+          Password updated. Sign in with your new password.
+        </div>
+      )}
+
       {sessionExpired && !error && (
         <div
           role="status"
@@ -87,13 +96,12 @@ export function SignInPage() {
             >
               Password
             </label>
-            <button
-              type="button"
-              onClick={() => setForgotNotice((prev) => !prev)}
-              className="text-[12.5px] font-medium text-acc hover:underline cursor-pointer"
+            <Link
+              to="/forgot-password"
+              className="text-[12.5px] font-medium text-acc hover:underline"
             >
               Forgot password?
-            </button>
+            </Link>
           </div>
           <div className="relative">
             <input
@@ -114,11 +122,6 @@ export function SignInPage() {
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
-          {forgotNotice && (
-            <p className="mt-1.5 text-[12px] text-muted">
-              Password reset emails will be added in Milestone 4.
-            </p>
-          )}
         </div>
 
         <button

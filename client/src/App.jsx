@@ -6,6 +6,8 @@ import { useAuthStore } from "./store/authStore";
 import { ProtectedRoute, PublicOnlyRoute } from "./features/auth/AuthRoutes";
 import { SignInPage } from "./features/auth/SignInPage";
 import { CreateAccountPage } from "./features/auth/CreateAccountPage";
+import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { ArchivePage } from "./features/boards/ArchivePage";
 import { BoardPage } from "./features/boards/BoardPage";
 import { MembersPage } from "./features/workspaces/MembersPage";
@@ -26,6 +28,8 @@ export default function App() {
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<SignInPage />} />
             <Route path="/register" element={<CreateAccountPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
           </Route>
 
           <Route element={<ProtectedRoute />}>

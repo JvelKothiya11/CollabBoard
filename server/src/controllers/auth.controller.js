@@ -3,6 +3,8 @@ import {
   logoutUser,
   refreshAuthSession,
   registerUser,
+  requestPasswordReset,
+  resetPasswordWithToken,
 } from "../services/auth.service.js";
 import {
   getClearRefreshCookieOptions,
@@ -68,6 +70,34 @@ export function me(req, res) {
   res.status(200).json({
     success: true,
     data: { user: req.user },
+    error: null,
+  });
+}
+
+export async function forgotPassword(req, res) {
+  await requestPasswordReset(req.body.email);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      message:
+        "If an account exists with that email, we sent a password reset link.",
+    },
+    error: null,
+  });
+}
+
+export async function resetPassword(req, res) {
+  await resetPasswordWithToken({
+    token: req.body.token,
+    password: req.body.password,
+  });
+
+  res.clearCookie("refreshToken", getClearRefreshCookieOptions());
+
+  res.status(200).json({
+    success: true,
+    data: { message: "Password updated successfully. You can now sign in." },
     error: null,
   });
 }
