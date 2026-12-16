@@ -15,6 +15,16 @@ export async function getMeRequest() {
   return res.data.data.user;
 }
 
+export async function forgotPasswordRequest(email) {
+  const res = await apiClient.post("/auth/forgot-password", { email });
+  return res.data.data;
+}
+
+export async function resetPasswordRequest({ token, password }) {
+  const res = await apiClient.post("/auth/reset-password", { token, password });
+  return res.data.data;
+}
+
 export function getApiErrorMessage(err, fallback = "Something went wrong") {
   const data = err?.response?.data;
   const details = data?.error?.details;

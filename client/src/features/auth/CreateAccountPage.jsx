@@ -28,7 +28,9 @@ export function CreateAccountPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState(invitedEmail);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -40,6 +42,11 @@ export function CreateAccountPage() {
 
     if (password.length < 10) {
       setError("Use at least 10 characters for your password.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
       return;
     }
 
@@ -159,6 +166,43 @@ export function CreateAccountPage() {
           <p className="mt-1.5 text-[12px] text-muted">
             Minimum 10 characters.
           </p>
+        </div>
+
+        <div>
+          <label
+            htmlFor="register-confirm-password"
+            className="block text-[12.5px] font-semibold text-muted mb-1.5"
+          >
+            Confirm password
+          </label>
+          <div className="relative">
+            <input
+              id="register-confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              required
+              minLength={10}
+              maxLength={72}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full h-[40px] rounded-card border border-line bg-card pl-3.5 pr-10 text-[14px] text-ink focus:border-acc focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={
+                showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+              }
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink cursor-pointer rounded-chip"
+            >
+              {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {confirmPassword && confirmPassword !== password && (
+            <p className="mt-1.5 text-[12px] text-dan">
+              Passwords do not match.
+            </p>
+          )}
         </div>
 
         <button
