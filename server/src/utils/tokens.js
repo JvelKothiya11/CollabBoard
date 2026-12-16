@@ -37,11 +37,10 @@ export function getRefreshExpiryDate() {
 }
 
 function getBaseCookieOptions() {
-  const isProd = env.nodeEnv === "production";
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? "none" : "lax",
+    secure: env.cookieSecure,
+    sameSite: env.cookieSecure ? "none" : "lax",
     path: "/api/v1/auth",
   };
 }
