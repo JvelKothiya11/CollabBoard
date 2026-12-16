@@ -86,5 +86,20 @@ services:
       - ./client:/app
       - /app/node_modules
 
+  e2e:
+    build:
+      context: ./e2e
+      dockerfile: Dockerfile
+    container_name: collabboard-e2e
+    profiles: ["e2e"]
+    depends_on:
+      - server
+      - client
+    environment:
+      E2E_DOCKER: "true"
+      CI: "true"
+    volumes:
+      - ./e2e/tests:/e2e/tests
+
 volumes:
   mongo_data:
