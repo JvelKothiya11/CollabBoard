@@ -25,6 +25,17 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
+  redis:
+    image: redis:7-alpine
+    container_name: collabboard-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   server:
     build:
       context: ./server
@@ -33,6 +44,8 @@ services:
     restart: unless-stopped
     depends_on:
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "${SERVER_PORT:-5000}:5000"
@@ -51,6 +64,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-CollabBoard <no-reply@collabboard.local>}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     volumes:
       - ./server:/app
       - /app/node_modules

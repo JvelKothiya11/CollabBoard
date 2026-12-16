@@ -4,6 +4,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
+import { getRedisStatus } from "./config/redis.js";
 import authRoutes from "./routes/auth.routes.js";
 import boardRoutes from "./routes/board.routes.js";
 import cardRoutes from "./routes/card.routes.js";
@@ -47,6 +48,7 @@ app.get("/api/v1/health", (_req, res) => {
       status: "ok",
       environment: env.nodeEnv,
       database,
+      redis: getRedisStatus(),
     },
     error: null,
   });

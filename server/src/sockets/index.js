@@ -1,3 +1,4 @@
+import { createAdapter } from "@socket.io/redis-adapter";
 import { Server } from "socket.io";
 import { env } from "../config/env.js";
 import { verifyWorkspaceMembership } from "../middleware/rbac.js";
@@ -8,13 +9,21 @@ import { verifyAccessToken } from "../utils/tokens.js";
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
 
-export function initSocketServer(httpServer, app) {
+export function initSocketServer(
+  httpServer,
+  app,
+  { pubClient = null, subClient = null } = {}
+) {
   const io = new Server(httpServer, {
     cors: {
       origin: env.clientUrl,
       credentials: true,
     },
   });
+
+  if (pubClient && subClient) {
+    io.adapter(createAdapter(pubClient, subClient));
+  }
 
   if (app) {
     app.set("io", io);
