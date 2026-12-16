@@ -9,6 +9,8 @@ Built to stay responsive under concurrent edits: drag-and-drop uses optimistic U
 
 **Stack:** React, Vite, TanStack Query, Zustand, Node.js, Express 5, Socket.IO, MongoDB, Redis, Docker, Playwright.
 
+**Live Demo:** <https://collabboard-lovat.vercel.app> *(hosted on Vercel + Render free tier — the first API request after idle may take ~30–50s to wake)*
+
 ![CollabBoard demo: two browsers syncing a card move in real time](docs/demo.gif)
 
 ## Table of Contents
@@ -114,7 +116,7 @@ docker compose --profile e2e run --rm --build e2e
 
   Nginx serves the client at <http://localhost:8080> and the API runs on <http://localhost:5000>. Production containers run as non-root users.
 
-- **Cloud (config included, not currently hosted):**
+- **Cloud (MongoDB Atlas + Upstash Redis + Render + Vercel):**
   1. Provision **MongoDB Atlas** and a managed **Redis** instance (Redis is optional on a single server instance).
   2. Deploy `server/` to **Render** using [render.yaml](render.yaml). Set `MONGO_URI`, `CLIENT_URL` (your Vercel URL), `REDIS_URL`, and the SMTP variables.
   3. Deploy `client/` to **Vercel** with the root directory set to `client` (uses [client/vercel.json](client/vercel.json)). Set `VITE_API_URL` and `VITE_SOCKET_URL` to your Render URL.
