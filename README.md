@@ -49,6 +49,7 @@ Built to stay responsive under concurrent edits: drag-and-drop uses optimistic U
 
    | Variable | Description |
    | --- | --- |
+   | `MONGO_INITDB_ROOT_PASSWORD` | Password for the local MongoDB container |
    | `JWT_ACCESS_SECRET` | Random string, 32+ characters |
    | `JWT_REFRESH_SECRET` | A different random string, 32+ characters |
 
